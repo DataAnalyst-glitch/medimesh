@@ -40,8 +40,8 @@ test('find-matches returns the relay chain, filters by need, rejects bad keys, r
   assert.equal(all.dataLabel, 'Jira (live)');
   const noMatch = await actions.findMatches({ needKey: 'MESH-8' });
   assert.match(noMatch.message, /No eligible/);
-  assert.equal((await actions.findMatches({ needKey: 'bogus' })).status, 'ERROR');
-  assert.match((await actions.findMatches({ needKey: 'MESH-2' })).message, /not an open need/);
+  assert.match((await actions.findMatches({ needKey: 'bogus' })).message, /No open need matches/);
+  assert.match((await actions.findMatches({ needKey: 'MESH-2' })).message, /No open need matches/, 'an offer key is not a need');
 });
 
 test('create-exchange-request creates one linked task per step, labelled for approval, and is not repeated', async () => {

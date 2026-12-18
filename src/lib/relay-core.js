@@ -19,6 +19,8 @@
 // ============================================================
 import { distanceKm, hospitalName } from './hospitals.js';
 
+export const NEED_KEY = /^MESH-\d+$/i;
+
 export const MAX_HOSPITALS = 3;
 const NO_EXPIRY = '9999-12-31';
 
@@ -114,7 +116,7 @@ function compareMatches(a, b) {
 
 // Main entry. `records` may mix offers and needs. Options: today (required ISO date),
 // needKey / item (optional filters on which NEEDS are searched).
-export function findMatches(records, { today, needKey = null, item = null } = {}) {
+export function findMatches(records, { today, needKey = null, needKeys = null, item = null } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today || '')) throw new Error('findMatches needs today as YYYY-MM-DD');
   const offers = records.filter((r) => r.type === 'offer');
   const needs = records.filter((r) => r.type === 'need');
@@ -138,7 +140,7 @@ export function findMatches(records, { today, needKey = null, item = null } = {}
       .filter((o) => o.item === need.item && o.quantity >= need.quantity && !path.includes(o.hospital))
       .sort((a, b) => byKey(a.key, b.key));
 
-  const rootNeeds = needs.filter((n) => (!needKey || n.key === needKey) && (!item || n.item === item));
+  const rootNeeds = needs.filter((n) => (!needKey || n.key === needKey) && (!needKeys || needKeys.includes(n.key)) && (!item || n.item === item));
   const directMatches = [];
   const relayChains = [];
 
@@ -160,4 +162,170 @@ export function findMatches(records, { today, needKey = null, item = null } = {}
   directMatches.sort(compareMatches);
   relayChains.sort(compareMatches);
   return { directMatches, relayChains, excluded };
+}
+
+// ============================================================
+// Forgiving input resolution (the Rovo agent passes free text, not slugs).
+// "portable ventilator", "Ventilators", "Kukatpally Sample Hospital", "kukatpally",
+// "MESH-1" and quantity "1" or 1 all resolve to the right needs.
+// ============================================================
+const STOP = new Set(['sample', 'hospital', 'medical', 'centre', 'center', 'the', 'a', 'an', 'of', 'portable', 'need', 'needs', 'urgently', 'for', 'x']);
+export const tokens = (text) =>
+  String(text ?? '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((t) => (t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t))
+    .filter((t) => !STOP.has(t));
+
+// True when every meaningful word of the query appears in the text. A query with no meaningful word matches nothing.
+const containsAll = (query, text) => {
+  const q = tokens(query);
+  const have = new Set(tokens(text));
+  return q.length > 0 && q.every((t) => have.has(t));
+};
+export const matchesHospital = (rec, query) => containsAll(query, `${rec.hospital} ${hospitalName(rec.hospital)}`);
+export const matchesItem = (rec, query) => containsAll(query, `${rec.item} ${rec.itemName}`);
+
+// Picks which open needs a request is about. Returns { needs, notes[] }.
+// Nothing given -> every open need. Something given but nothing matches -> needs: [] (never silently "everything").
+export function resolveNeeds(records, { needKey, hospital, item, quantity } = {}) {
+  const all = records.filter((r) => r.type === 'need');
+  const notes = [];
+  let pool = all;
+  const keyText = String(needKey ?? '').trim();
+  let hospitalQ = String(hospital ?? '').trim();
+  let itemQ = String(item ?? '').trim();
+  let asked = false;
+
+  if (keyText) {
+    asked = true;
+    if (NEED_KEY.test(keyText)) {
+      pool = pool.filter((n) => n.key === keyText.toUpperCase());
+    } else if (!hospitalQ && all.some((n) => matchesHospital(n, keyText))) {
+      hospitalQ = keyText; // the agent put a hospital name in the key field
+    } else if (!itemQ) {
+      itemQ = keyText; // ...or an item name
+    }
+  }
+  if (hospitalQ) { asked = true; pool = pool.filter((n) => matchesHospital(n, hospitalQ)); }
+  if (itemQ) { asked = true; pool = pool.filter((n) => matchesItem(n, itemQ)); }
+  const qty = Number(String(quantity ?? '').replace(/[^0-9.]/g, ''));
+  if (qty > 0 && pool.length > 1) {
+    const exact = pool.filter((n) => n.quantity === qty);
+    if (exact.length > 0) pool = exact;
+    else notes.push(`No open need has quantity ${qty}; quantity was ignored.`);
+  }
+  if (!asked) pool = all;
+  return { needs: pool.sort((a, b) => byKey(a.key, b.key)), notes };
+}
+
+// ============================================================
+// Explanations, rejections, plans, what-if, impact. All pure.
+// ============================================================
+const DAY = 86400000;
+const daysBetween = (fromIso, toIso) => Math.round((Date.parse(toIso) - Date.parse(fromIso)) / DAY);
+
+// a) Score breakdown and a one-line reason for one option (a match from findMatches).
+export function explain(option, today) {
+  const margin = option.earliestExpiry ? daysBetween(today, option.earliestExpiry) : null;
+  const score = { hops: option.hops, expiryMarginDays: margin, totalDistanceKm: option.totalDistanceKm };
+  const parts = [option.hops === 1 ? 'a single transfer' : `${option.hops} transfers`];
+  parts.push(option.totalDistanceKm === null ? 'distance unknown' : `${option.totalDistanceKm} km (placeholder distances)`);
+  parts.push(margin === null ? 'no expiry recorded' : `earliest expiry in ${margin} days`);
+  const extra = option.steps.filter((s) => s.needKey !== option.needKey).map((s) => `${s.toName}'s own open need ${s.needKey} (${s.item})`);
+  const also = extra.length ? ` Also serves ${extra.join(' and ')}.` : '';
+  return { score, why: `${parts.join(', ')}.${also}` };
+}
+
+// b) Every same-item offer that cannot serve a need, with a reason code.
+// Codes: recalled, expired, uncertified, same_hospital, quantity_short (precedence in that order).
+const REJECT_TEXT = {
+  recalled: 'the offer is recalled',
+  expired: 'the offer is past its expiry date',
+  uncertified: 'the offer is not certified',
+  same_hospital: 'the offer belongs to the hospital that has the need',
+  quantity_short: 'the offered quantity is smaller than the quantity needed'
+};
+export function rejectedFor(records, needs, today) {
+  const offers = records.filter((r) => r.type === 'offer');
+  const out = [];
+  for (const need of needs) {
+    for (const offer of offers.filter((o) => o.item === need.item)) {
+      const code = ineligibleReason(offer, today) || (offer.hospital === need.hospital ? 'same_hospital' : offer.quantity < need.quantity ? 'quantity_short' : null);
+      if (code) out.push({ needKey: need.key, offerKey: offer.key, hospital: offer.hospital, hospitalName: hospitalName(offer.hospital), item: offer.itemName, code, why: `${offer.key} not used for ${need.key}: ${REJECT_TEXT[code]}.` });
+    }
+  }
+  return out.sort((a, b) => byKey(a.needKey, b.needKey) || byKey(a.offerKey, b.offerKey));
+}
+
+// d) Counts from the data in hand only. matchedNeeds = open needs with at least one eligible direct match or relay chain.
+export function impactSummary(records, today) {
+  const needs = records.filter((r) => r.type === 'need');
+  const offers = records.filter((r) => r.type === 'offer');
+  const r = findMatches(records, { today });
+  const matched = new Set([...r.directMatches, ...r.relayChains].map((m) => m.needKey));
+  return {
+    openNeeds: needs.length,
+    openOffers: offers.length,
+    matchedNeeds: needs.filter((n) => matched.has(n.key)).length,
+    unmatchedNeeds: needs.filter((n) => !matched.has(n.key)).length,
+    excludedUnsafe: r.excluded.length
+  };
+}
+
+const rankAll = (r) => [...r.directMatches, ...r.relayChains].sort(compareMatches);
+const withExplain = (m, today) => ({ ...m, ...explain(m, today) });
+
+// Full analysis for the chosen needs: findMatches plus explanations, plans, rejected and impact.
+export function analyze(records, { today, needKeys = null, item = null } = {}) {
+  const base = findMatches(records, { today, needKeys, item });
+  const directMatches = base.directMatches.map((m) => withExplain(m, today));
+  const relayChains = base.relayChains.map((m) => withExplain(m, today));
+  const needs = records.filter((r) => r.type === 'need' && (!needKeys || needKeys.includes(r.key))).sort((a, b) => byKey(a.key, b.key));
+  const plans = needs.map((n) => {
+    const options = [...directMatches, ...relayChains].filter((m) => m.needKey === n.key).sort(compareMatches);
+    const [recommended = null, ...alternatives] = options;
+    return {
+      needKey: n.key,
+      need: `${n.itemName} x${n.quantity} at ${hospitalName(n.hospital)}`,
+      recommended: recommended && { ...recommended, recommendedBecause: 'fewest transfers, then earliest expiry, then shortest distance' },
+      alternatives
+    };
+  });
+  return {
+    directMatches,
+    relayChains,
+    excluded: base.excluded,
+    plans,
+    recommended: plans.length === 1 ? plans[0].recommended : null,
+    alternatives: plans.length === 1 ? plans[0].alternatives : [],
+    rejected: rejectedFor(records, needs, today),
+    impact: impactSummary(records, today)
+  };
+}
+
+// c) What-if: remove one offer (offerKey) or all offers of a hospital, re-run matching, report what changed.
+export function simulateWithdraw(records, { offerKey = null, hospital = null } = {}, { today, needKeys = null } = {}) {
+  const withdrawn = records.filter((r) => r.type === 'offer' && ((offerKey && r.key === String(offerKey).toUpperCase()) || (hospital && matchesHospital(r, hospital))));
+  if (withdrawn.length === 0) return { withdrawn: [], changes: [], summary: 'No open offer matches that offer key or hospital, so nothing was simulated.' };
+  const gone = new Set(withdrawn.map((o) => o.key));
+  const remaining = records.filter((r) => !gone.has(r.key));
+  const before = analyze(records, { today, needKeys });
+  const after = analyze(remaining, { today, needKeys });
+  const changes = before.plans.map((b, i) => {
+    const a = after.plans[i];
+    const was = b.recommended?.offerKeys || null;
+    const now = a.recommended?.offerKeys || null;
+    const status = was === now ? 'unchanged' : was && !now ? 'lost' : !was && now ? 'gained' : 'rerouted';
+    return { needKey: b.needKey, need: b.need, status, before: was, after: now, newBestPlan: status === 'unchanged' ? null : a.recommended };
+  });
+  const count = (s) => changes.filter((c) => c.status === s).length;
+  return {
+    withdrawn: withdrawn.map((o) => ({ key: o.key, hospital: hospitalName(o.hospital), item: o.itemName })),
+    changes,
+    impactBefore: before.impact,
+    impactAfter: after.impact,
+    summary: `Withdrawing ${withdrawn.map((o) => o.key).join(', ')}: ${count('rerouted')} need(s) rerouted, ${count('lost')} left without any eligible match, ${count('unchanged')} unchanged.`
+  };
 }

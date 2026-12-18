@@ -9,7 +9,7 @@
 //
 // The app NEVER moves anything. It only creates Jira tasks that ask humans to approve.
 // ============================================================
-import { issueToRecord, ineligibleReason, findMatches } from './relay-core.js';
+import { issueToRecord, ineligibleReason, findMatches, resolveNeeds, analyze, simulateWithdraw, NEED_KEY } from './relay-core.js';
 import { hospitalName, HOSPITALS } from './hospitals.js';
 import { SAMPLE_ISSUES, SAMPLE_DESCRIPTION, labelsFor } from './sample-data.js';
 import {
@@ -94,24 +94,42 @@ export function createActions(requestJira, now = () => new Date()) {
     };
   }
 
-  // READ: direct matches + relay chains + excluded offers. Never includes ineligible offers in a match.
+  // READ: direct matches, relay chains, ranked plans with explanations, rejected offers and impact.
+  // Inputs are forgiving: needKey may be MESH-1, a hospital name or an item name; item and hospital are
+  // matched case-insensitively by words; quantity may be a string or a number.
   async function findMatchesAction(payload = {}) {
-    const needKey = payload.needKey ? normaliseKey(payload.needKey) : null;
-    if (payload.needKey && !needKey) return fail(`"${payload.needKey}" is not a MESH issue key (e.g. MESH-3).`);
     const { records, error } = await loadRecords();
     if (error) return error;
-    if (needKey && !records.some((r) => r.type === 'need' && r.key === needKey)) {
-      return { status: 'OK', dataLabel: DATA_LABEL, directMatches: [], relayChains: [], excluded: [], message: `${needKey} is not an open need.` };
+    const sel = resolveNeeds(records, payload);
+    if (sel.needs.length === 0) {
+      const open = records.filter((r) => r.type === 'need').map((n) => `${n.key} ${n.itemName} x${n.quantity} (${hospitalName(n.hospital)})`);
+      return {
+        status: 'OK', dataLabel: DATA_LABEL, checkedOn: today(), directMatches: [], relayChains: [], excluded: [], plans: [], rejected: [], impact: analyze(records, { today: today() }).impact,
+        message: `No open need matches that request. Open needs: ${open.length ? open.join('; ') : 'none'}.`
+      };
     }
-    const result = findMatches(records, { today: today(), needKey, item: slug(payload.item) || null });
+    const result = analyze(records, { today: today(), needKeys: sel.needs.map((n) => n.key) });
     const nothing = result.directMatches.length === 0 && result.relayChains.length === 0;
     return {
       status: 'OK',
       dataLabel: DATA_LABEL,
       checkedOn: today(),
+      needsSearched: sel.needs.map((n) => n.key),
+      ...(sel.notes.length ? { notes: sel.notes } : {}),
       ...result,
-      ...(nothing ? { message: 'No eligible direct match or relay chain was found.' } : {})
+      ...(nothing ? { message: 'No eligible direct match or relay chain was found. See rejected for the reason each same-item offer was not used.' } : {})
     };
+  }
+
+  // READ-ONLY (UI what-if, not a Rovo action): re-run matching without one offer or one hospital's offers.
+  async function whatIf(payload = {}) {
+    if (!payload.offerKey && !payload.hospital) return fail('Give offerKey or hospital for the what-if.');
+    if (payload.offerKey && !NEED_KEY.test(String(payload.offerKey).trim())) return fail(`"${payload.offerKey}" is not a MESH issue key.`);
+    const { records, error } = await loadRecords();
+    if (error) return error;
+    const sel = payload.needKey ? resolveNeeds(records, { needKey: payload.needKey }) : null;
+    const r = simulateWithdraw(records, { offerKey: payload.offerKey, hospital: payload.hospital }, { today: today(), needKeys: sel ? sel.needs.map((n) => n.key) : null });
+    return { status: 'OK', dataLabel: DATA_LABEL, checkedOn: today(), simulation: true, ...r };
   }
 
   // WRITE: creates one linked Jira task per transfer step, after Rovo's confirmation card.
@@ -229,5 +247,5 @@ export function createActions(requestJira, now = () => new Date()) {
     return { status: 'OK', dataLabel: DATA_LABEL, created: createdKeys.length, skippedExisting: skipped, createdKeys, note: 'SAMPLE DATA: fictional hospitals, no patient data.' };
   }
 
-  return { getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, loadSampleNetwork };
+  return { whatIf, getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, loadSampleNetwork };
 }

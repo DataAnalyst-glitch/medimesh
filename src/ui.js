@@ -25,6 +25,7 @@ resolver.define('find-relay', async ({ payload }) => {
   const result = await actions.findMatches({ needKey: payload?.needKey });
   return { ...result, serverMs: Date.now() - started };
 });
+resolver.define('what-if', ({ payload }) => actions.whatIf(payload || {}));
 resolver.define('approve-exchange', ({ payload }) => actions.createExchangeRequest(payload || {}));
 resolver.define('exchange-status', ({ payload }) => actions.getExchangeStatus(payload || {}));
 

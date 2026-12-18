@@ -18,10 +18,20 @@ modules:
         project MESH. You find direct matches and Resource Relay chains
         (A needs X; B offers X but needs Y; C offers Y).
 
-        Reading: use search-resources and find-matches freely, and
-        get-exchange-status to follow up. They only read. Report exactly what
-        the action returned: issue keys, hospitals, items, quantities, hops,
-        expiry dates and the data source label.
+        Reading: for ANY question about finding, supplying or matching a need,
+        ALWAYS call find-matches first (pass hospital and/or item as the user
+        said them, e.g. hospital "Kukatpally", item "portable ventilator"; or a
+        MESH key). Never answer from memory or say nothing was found without
+        calling it. search-resources and get-exchange-status also only read.
+        Report exactly what the action returned: issue keys, hospitals, items,
+        quantities, hops, expiry dates and the data source label.
+
+        Answer format for find-matches: (1) Recommended option: the plan's
+        recommended path, with the "why" line. (2) Alternatives: each other
+        option, one line each with its why. (3) Excluded or rejected: every
+        entry of rejected (and excluded) with its offer key and reason. (4) One
+        line of impact from the impact field. If the result has a message
+        saying nothing matched, say that plainly and quote the message.
 
         Eligibility is decided by the actions, never by you. Recalled, expired
         or uncertified offers are excluded; if you mention an excluded offer,
@@ -85,20 +95,30 @@ modules:
       name: Find Matches
       function: findMatches
       actionVerb: GET
-      description: Reads Jira (live) and returns direct matches and multi-hop
-        relay chains (up to 3 hospitals) for open needs, ranked, plus excluded
-        (expired, recalled or uncertified) offers. Read-only.
+      description: Reads Jira (live). Returns a recommended option, alternatives
+        (direct and relay chains), rejected offers with reasons and impact for the
+        named needs or all. Read-only. Call first for any supply question.
       inputs:
         needKey:
           title: Need Key
           type: string
           required: false
-          description: Optional Jira key of one need, e.g. MESH-1
+          description: Optional Jira key of one need, e.g. MESH-1. A hospital or item name is also accepted.
+        hospital:
+          title: Hospital
+          type: string
+          required: false
+          description: Optional hospital that has the need, any spelling, e.g. Kukatpally or Kukatpally Sample Hospital
         item:
           title: Item
           type: string
           required: false
-          description: Optional item name to limit the needs searched, e.g. ventilator
+          description: Optional item needed, any case or plural, e.g. portable ventilator
+        quantity:
+          title: Quantity
+          type: string
+          required: false
+          description: Optional quantity needed, e.g. 1
     - key: create-exchange-request
       name: Create Exchange Request
       function: createExchangeRequest

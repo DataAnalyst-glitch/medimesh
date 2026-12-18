@@ -37,3 +37,9 @@ Verified live, in the deployed Forge runtime as the signed-in user:
 Not verified: the Rovo agent in chat (including confirmation cards) on either site; Approve creating tasks from the UI on production.
 
 Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and determinism, 3-hospital limit, idempotent sample load, validation, error reporting, FHIR mapping. No time or money saved is claimed.
+
+## Agent-input fix and engine depth (Part 3)
+- Root cause: find-matches compared the item slug exactly (`item-ventilator`), but the Rovo agent sent free text ("portable ventilator", a hospital name, string quantity). The filter matched no need, so the result was empty while the UI (which passes a need key) worked. Fixed by word-based, case-insensitive resolution (`resolveNeeds`); a request that matches no need now lists the open needs instead of returning an empty result.
+- New pure functions in `relay-core.js`: `explain`, `rejectedFor` (recalled, expired, uncertified, same_hospital, quantity_short), `analyze` (recommended + alternatives per need), `simulateWithdraw` (what-if), `impactSummary` (counts from real current data only). They appear in the find-matches result; `what-if` is a read-only UI resolver, not a Rovo action. No manifest permission change.
+- Recommended = fewest transfers, then earliest expiry, then distance. A relay is listed as an alternative with a note when it also serves another hospital's open need.
+- Verified on dev through `tools/run-live.mjs` (handler code with an API token); the `what-if` resolver is unit-tested and handler-tested, not yet clicked in the deployed UI.
