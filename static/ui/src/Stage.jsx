@@ -77,17 +77,21 @@ export default function Stage({ hospitals, view, withdrawn, activeSlug, needHosp
     hidden ? svg.pauseAnimations() : svg.unpauseAnimations();
   }, [hidden]);
 
-  // Camera: ease toward the chain.
+  // Camera: ease toward the chain, but never zoom or pan far enough to crop ANY hospital card.
   let camera = 'translate(0px,0px) scale(1)';
   if (!reduced && view.steps.length && hospitals.length) {
-    const pts = [...pathSlugs].map((s) => pos[s]).filter(Boolean);
-    if (pts.length) {
-      const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-      const bw = Math.max(...xs) - Math.min(...xs) + 560, bh = Math.max(...ys) - Math.min(...ys) + 520;
-      const sc = Math.max(1, Math.min(1.2, Math.min(W / bw, H / bh)));
-      const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2 + 40;
-      camera = `translate(${W / 2 - cx * sc}px,${H / 2 - cy * sc}px) scale(${sc})`;
-    }
+    const cards = hospitals.map((h) => ({ x0: pos[h.slug].x - 190, x1: pos[h.slug].x + 190, y0: pos[h.slug].y - 95, y1: pos[h.slug].y + cardHeight(h) + 10 }));
+    const [bx0, bx1] = [Math.min(...cards.map((c) => c.x0)), Math.max(...cards.map((c) => c.x1))];
+    const [by0, by1] = [Math.min(...cards.map((c) => c.y0)), Math.max(...cards.map((c) => c.y1))];
+    // Largest scale at which every card still fits inside the view (capped at 1.2).
+    const sc = Math.max(1, Math.min(1.2, W / (bx1 - bx0), H / (by1 - by0)));
+    const pts = [...pathSlugs].map((s2) => pos[s2]).filter(Boolean);
+    const cx = pts.reduce((t, p) => t + p.x, 0) / pts.length, cy = pts.reduce((t, p) => t + p.y, 0) / pts.length;
+    // Centre on the chain, then clamp so all cards stay inside [0,W]x[0,H].
+    const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+    const tx = clamp(W / 2 - cx * sc, W - bx1 * sc, -bx0 * sc);
+    const ty = clamp(H / 2 - cy * sc, H - by1 * sc, -by0 * sc);
+    camera = `translate(${tx}px,${ty}px) scale(${sc})`;
   }
 
   const hits = (cx, cy, pw) => hospitals.some((h) => {

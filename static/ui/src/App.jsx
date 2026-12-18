@@ -104,8 +104,8 @@ export default function App() {
     setResult(r); setBusy(false);
     const p = r.status === 'OK' ? r.plans?.[0] : null;
     const list = p ? [p.recommended, ...p.alternatives].filter(Boolean) : [];
-    // Prefer showing the relay chain when one exists: it contains the direct hop and serves another hospital too.
-    const i = Math.max(0, list.findIndex((o) => o.hops > 1));
+    // Always play the Recommended option first (index 0); alternatives are played on demand.
+    const i = 0;
     setSel(i);
     if (list.length) await animate(list[i].steps);
     return { list, index: i };
@@ -163,7 +163,11 @@ export default function App() {
     const urgent = needs.find((x) => x.priority === 'Highest') || needs[0];
     let picked = null;
     if (!(await step(1, `1/5  ${urgent.hospitalName} urgently needs ${urgent.item} x${urgent.quantity}. Every hour counts.`, () => { setNeedKey(urgent.key); }, 2600))) return;
-    if (!(await step(2, '2/5  One question, one live read of Jira: direct matches and multi-hospital relays.', async () => { picked = await findRelay(urgent.key); }, 1200))) return;
+    if (!(await step(2, '2/5  One question, one live read of Jira: the recommended option plays first.', async () => { picked = await findRelay(urgent.key); }, 900))) return;
+    const altIndex = picked?.list?.findIndex((o, k) => k > 0 && o.hops > 1) ?? -1;
+    if (altIndex > 0) {
+      if (!(await step(2, `2/5  Alternative: a relay chain. ${picked.list[altIndex].why}`, async () => { setSel(altIndex); picked.index = altIndex; await animate(picked.list[altIndex].steps); }, 1200))) return;
+    }
     if (!(await step(3, '3/5  Explain: why this path, and why not the others. The recalled ventilator is excluded, never proposed.', () => setSpot('why'), 4200))) return;
     setSpot(null);
     const first = picked?.list?.[picked.index]?.steps?.find((s) => s.from !== urgent.slug)?.from || picked?.list?.[0]?.steps?.[0]?.from;
@@ -292,7 +296,7 @@ export default function App() {
           {opts.map((o, i) => (
             <div key={o.offerKeys} role="button" tabIndex="0" aria-pressed={i === sel} className={`opt card3d ${i === sel ? 'sel' : ''} ${sim && (sim.phase === 'rerouted' || sim.phase === 'lost') ? 'dim' : ''}`} onClick={() => choose(i)} onKeyDown={(e) => e.key === 'Enter' && choose(i)} onPointerMove={tilt} onPointerLeave={untilt}>
               <div className="opt-head">
-                <b>{o.hops > 1 ? `Relay · ${o.hops} hops` : 'Direct match'}</b>
+                <b>{i > 0 ? 'Alternative · ' : ''}{o.hops > 1 ? `Relay · ${o.hops} hops` : 'Direct match'}</b>
                 {o.offerKeys === plan.recommended?.offerKeys && <span className="reco">★ Recommended</span>}
               </div>
               <div className="metrics">
@@ -304,7 +308,8 @@ export default function App() {
               <p className={`why ${spot === 'why' && i === sel ? 'spot' : ''}`}><b>Why this path:</b> {o.why}{o.offerKeys === plan.recommended?.offerKeys ? ` Ranked first by ${plan.recommended.recommendedBecause}.` : ''}</p>
             </div>
           ))}
-          {opts.some((o, i) => i === sel && o.hops > 1) && plan.recommended.hops === 1 && <p className="note">Showing the relay: it contains the direct hop and also serves another hospital's open need.</p>}
+          {sel > 0 && opts[sel] && <p className="note">Showing an alternative, not the recommended option. {opts[sel].why}</p>}
+          {sel === 0 && opts.length > 1 && <p className="note">Playing the recommended option. Select an alternative card to play it.</p>}
 
           {result?.rejected?.length > 0 && (
             <div className={`whynot ${spot === 'why' ? 'spot' : ''}`}>
