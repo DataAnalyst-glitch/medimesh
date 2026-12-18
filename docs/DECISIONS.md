@@ -1,9 +1,9 @@
 # MediMesh decisions
 
-## Scope (Part 1: backend and agent only)
+## Scope
 - Forge app, Jira only. Data = issues in project MESH (labels, priority, summary). No external DB, no egress, no Forge storage, no custom fields. Scopes: `read:jira-work`, `write:jira-work`.
 - Core: `src/lib/relay-core.js` (pure). Actions: search-resources, find-matches, create-exchange-request (write), get-exchange-status, plus load-sample-network (setup, write). One Rovo agent, "MediMesh Coordinator".
-- No UI yet (Part 2). No patient data anywhere; sample data is fictional and labelled `mesh-sample` / SAMPLE DATA.
+- Part 2 added a Jira global page "MediMesh Network" (Custom UI, React + plain SVG, no map libraries, no external calls) and a unit-tested FHIR adapter. No patient data anywhere; sample data is fictional and labelled `mesh-sample` / SAMPLE DATA.
 - The app never moves anything. `create-exchange-request` only creates Jira tasks asking humans at both hospitals to approve each step.
 
 ## Data model
@@ -20,9 +20,20 @@
 - Project MESH is a team-managed Jira project; priority is accepted on create although it is not in the create metadata.
 - Own developer space "MediMesh" was created so the app is separate from the other apps. Node 24 runtime like the sibling app.
 
+## Part 2 choices
+- UI resolver (`src/ui.js`) reuses `createActions`, so the page and the Rovo agent run identical code as the signed-in user. Same scopes; nothing new declared.
+- Graph nodes come from the lat/lng placeholder table, then are nudged apart so labels never overlap; edge labels slide along the edge to a clear spot. Madhapur's placeholder coordinates were moved so the demo edges do not cross its card (they are placeholders, not locations).
+- The UI default-selects the relay chain when one exists; direct matches are listed below it and can be chosen. Approve is disabled until the chain has finished drawing.
+- The lookup time is the browser round trip (resolver plus Jira calls), measured with performance.now().
+- FHIR adapter (`src/lib/fhir-adapter.js`): Device + Organization name to offer shape; patient references ignored; certified/recalled only from explicit notes, never assumed; entered-in-error devices skipped. Tested on a hand-written fictional bundle. Not connected to any FHIR server.
+- Live Directory (OpenStreetMap/Overpass) was NOT built. It needs an egress declaration, which makes a major version that requires re-consent on both installed sites, and a plain probe of overpass-api.de returned HTTP 406 (not investigated). The task was optional, so it was skipped. Egress stays: none.
+
 ## Verified live vs unit-tested
-Verified live (dev site YOUR-DEV-SITE.atlassian.net, project MESH): the app deployed to development and installed; each of the five handlers (the same `createActions` code) run against the real Jira REST API with an API token, via `tools/run-live.mjs`: sample load (8 created, rerun created 0), search, find-matches (relay chain MESH-2 <- MESH-3 <- MESH-5 found, recalled MESH-8 excluded), create-exchange-request (2 linked tasks, repeat refused, decoy refused), get-exchange-status.
+Verified live, in the deployed Forge runtime as the signed-in user:
+- Dev site (YOUR-DEV-SITE.atlassian.net): the MediMesh Network page loads the network, finds the relay chain (lookup 0.6 to 2.8 s in repeated runs), draws it, the Approve path returns the status timeline (the request already existed, so it reported "already requested" and listed the two tasks).
+- Production site (YOUR-PROD-SITE.atlassian.net, project MESH, sample data loaded): the page loads and Find relay returns the same chain (1.63 s). Read-only; Approve was not clicked there.
+- Part 1: all five handlers run against the dev site with an API token (not the Forge runtime).
 
-Not verified live: the handlers inside the deployed Forge runtime as the signed-in user (`asUser`), and the Rovo agent in chat (Rovo may not be available on this dev site; it needs your approval to verify on the production site). No time or money saved is claimed.
+Not verified: the Rovo agent in chat (including confirmation cards) on either site; Approve creating tasks from the UI on production.
 
-Unit-tested only (20 tests, in-memory fake Jira): eligibility rules and precedence, ranking and determinism, 3-hospital limit and no cycles, idempotent sample load, input validation, error reporting, read actions never write.
+Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and determinism, 3-hospital limit, idempotent sample load, validation, error reporting, FHIR mapping. No time or money saved is claimed.

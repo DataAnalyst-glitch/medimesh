@@ -1,13 +1,13 @@
 // Static table of FICTIONAL sample hospitals around Hyderabad.
 // Coordinates are approximate area centres, used only as a distance PLACEHOLDER
-// for ranking ties (not real hospital locations, not routing distances).
+// for ranking ties and for drawing the graph (not real hospital locations, not routing distances).
 export const HOSPITALS = {
   'sample-kukatpally': { name: 'Kukatpally Sample Hospital', lat: 17.4948, lng: 78.3996 },
   'sample-gachibowli': { name: 'Gachibowli Sample Medical Centre', lat: 17.4401, lng: 78.3489 },
   'sample-secunderabad': { name: 'Secunderabad Sample Hospital', lat: 17.4399, lng: 78.4983 },
   'sample-banjara-hills': { name: 'Banjara Hills Sample Hospital', lat: 17.4126, lng: 78.4482 },
   'sample-lb-nagar': { name: 'LB Nagar Sample Hospital', lat: 17.3457, lng: 78.5522 },
-  'sample-madhapur': { name: 'Madhapur Sample Hospital', lat: 17.4486, lng: 78.3908 }
+  'sample-madhapur': { name: 'Madhapur Sample Hospital', lat: 17.3850, lng: 78.3700 }
 };
 
 // Fallback display name for slugs that are not in the table: "foo-bar" -> "Foo Bar".

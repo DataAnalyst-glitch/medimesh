@@ -1,0 +1,29 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "_note": "SAMPLE DATA: hand-written fictional FHIR R4 resources, not from any real server.",
+  "entry": [
+    { "resource": { "resourceType": "Organization", "id": "org-1", "name": "Kondapur Sample Hospital" } },
+    { "resource": { "resourceType": "Organization", "id": "org-2", "name": "Sample Clinic Two" } },
+    { "resource": {
+        "resourceType": "Device", "id": "dev-1", "status": "active",
+        "deviceName": [{ "name": "Portable ventilator", "type": "user-friendly-name" }],
+        "owner": { "reference": "Organization/org-1" },
+        "expirationDate": "2027-05-31",
+        "patient": { "reference": "Patient/should-be-ignored" },
+        "note": [{ "text": "certified" }]
+    } },
+    { "resource": {
+        "resourceType": "Device", "id": "dev-2", "status": "inactive",
+        "type": { "text": "Pulse oximeter" },
+        "owner": { "reference": "Organization/org-2" }
+    } },
+    { "resource": {
+        "resourceType": "Device", "id": "dev-3", "status": "entered-in-error",
+        "deviceName": [{ "name": "Infusion pump", "type": "user-friendly-name" }],
+        "owner": { "reference": "Organization/org-2" }
+    } },
+    { "resource": { "resourceType": "Device", "id": "dev-4", "status": "active", "deviceName": [{ "name": "No owner device" }] } },
+    { "resource": { "resourceType": "Patient", "id": "should-be-ignored", "name": [{ "family": "Fictional" }] } }
+  ]
+}

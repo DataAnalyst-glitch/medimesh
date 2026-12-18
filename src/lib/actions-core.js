@@ -10,7 +10,7 @@
 // The app NEVER moves anything. It only creates Jira tasks that ask humans to approve.
 // ============================================================
 import { issueToRecord, ineligibleReason, findMatches } from './relay-core.js';
-import { hospitalName } from './hospitals.js';
+import { hospitalName, HOSPITALS } from './hospitals.js';
 import { SAMPLE_ISSUES, SAMPLE_DESCRIPTION, labelsFor } from './sample-data.js';
 import {
   DATA_LABEL,
@@ -29,6 +29,44 @@ const fail = (message) => ({ status: 'ERROR', dataLabel: ERROR_LABEL, message })
 export function createActions(requestJira, now = () => new Date()) {
   const today = () => now().toISOString().slice(0, 10);
 
+  const toView = (r) => ({
+    key: r.key,
+    type: r.type,
+    hospital: hospitalName(r.hospital),
+    item: r.itemName,
+    quantity: r.quantity,
+    priority: r.priority,
+    expiry: r.expiry,
+    certified: r.certified,
+    recalled: r.recalled,
+    ...(r.type === 'offer' ? { eligible: !ineligibleReason(r, today()), ineligibleReason: ineligibleReason(r, today()) } : {}),
+    sampleData: r.sample
+  });
+
+  // READ (UI only, not a Rovo action): hospitals with coordinates and their open offers/needs.
+  async function getNetwork() {
+    const { records, error } = await loadRecords();
+    if (error) return error;
+    const slugs = [...new Set(records.map((r) => r.hospital))].sort();
+    const hospitals = slugs
+      .filter((h) => HOSPITALS[h])
+      .map((h) => ({
+        slug: h,
+        name: hospitalName(h),
+        lat: HOSPITALS[h].lat,
+        lng: HOSPITALS[h].lng,
+        resources: records.filter((r) => r.hospital === h).map(toView)
+      }));
+    return {
+      status: 'OK',
+      dataLabel: DATA_LABEL,
+      checkedOn: today(),
+      hospitals,
+      hiddenWithoutCoordinates: slugs.length - hospitals.length,
+      sampleData: records.some((r) => r.sample)
+    };
+  }
+
   // Loads open offers/needs as records, or an error object.
   async function loadRecords() {
     const r = await loadResourceIssues(requestJira);
@@ -46,19 +84,7 @@ export function createActions(requestJira, now = () => new Date()) {
     const results = records
       .filter((r) => (!type || r.type === type) && (!item || r.item.includes(item)) && (!hospital || r.hospital.includes(hospital)))
       .slice(0, 50)
-      .map((r) => ({
-        key: r.key,
-        type: r.type,
-        hospital: hospitalName(r.hospital),
-        item: r.itemName,
-        quantity: r.quantity,
-        priority: r.priority,
-        expiry: r.expiry,
-        certified: r.certified,
-        recalled: r.recalled,
-        ...(r.type === 'offer' ? { eligible: !ineligibleReason(r, today()), ineligibleReason: ineligibleReason(r, today()) } : {}),
-        sampleData: r.sample
-      }));
+      .map(toView);
     return {
       status: 'OK',
       dataLabel: DATA_LABEL,
@@ -203,5 +229,5 @@ export function createActions(requestJira, now = () => new Date()) {
     return { status: 'OK', dataLabel: DATA_LABEL, created: createdKeys.length, skippedExisting: skipped, createdKeys, note: 'SAMPLE DATA: fictional hospitals, no patient data.' };
   }
 
-  return { searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, loadSampleNetwork };
+  return { getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, loadSampleNetwork };
 }

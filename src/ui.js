@@ -1,0 +1,31 @@
+// Resolver for the "MediMesh Network" page. The Custom UI calls these with
+// invoke('<name>', payload). It reuses createActions, so the page and the Rovo
+// agent run the same code, as the signed-in user (asUser).
+import * as forgeApi from '@forge/api';
+import * as resolverModule from '@forge/resolver';
+import { createActions } from './lib/actions-core.js';
+
+// Both packages are CommonJS; unwrap `.default` however the bundler nested it.
+const unwrap = (m) => {
+  const outer = m && m.default !== undefined ? m.default : m;
+  return outer && outer.default !== undefined ? outer.default : outer;
+};
+const api = unwrap(forgeApi);
+const Resolver = unwrap(resolverModule);
+const assumeTrustedRoute = forgeApi.assumeTrustedRoute || forgeApi.default?.assumeTrustedRoute;
+
+// Paths are fixed strings or contain only keys validated as MESH-<number>.
+const requestJira = (path, options) => api.asUser().requestJira(assumeTrustedRoute(path), options);
+const actions = createActions(requestJira);
+
+const resolver = new Resolver();
+resolver.define('get-network', () => actions.getNetwork());
+resolver.define('find-relay', async ({ payload }) => {
+  const started = Date.now();
+  const result = await actions.findMatches({ needKey: payload?.needKey });
+  return { ...result, serverMs: Date.now() - started };
+});
+resolver.define('approve-exchange', ({ payload }) => actions.createExchangeRequest(payload || {}));
+resolver.define('exchange-status', ({ payload }) => actions.getExchangeStatus(payload || {}));
+
+export const handler = resolver.getDefinitions();

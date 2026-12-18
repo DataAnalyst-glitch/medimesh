@@ -1,4 +1,10 @@
 modules:
+  jira:globalPage:
+    - key: medimesh-network
+      title: MediMesh Network
+      resource: ui
+      resolver:
+        function: ui-resolver
   rovo:agent:
     - key: medimesh-coordinator
       name: MediMesh Coordinator
@@ -130,6 +136,8 @@ modules:
       description: Creates the fictional SAMPLE DATA hospitals' offers and needs
         in project MESH. Safe to run again; existing sample issues are skipped.
   function:
+    - key: ui-resolver
+      handler: ui.handler
     - key: searchResources
       handler: actions.searchResources
     - key: findMatches
@@ -140,6 +148,9 @@ modules:
       handler: actions.getExchangeStatus
     - key: loadSampleNetwork
       handler: actions.loadSampleNetwork
+resources:
+  - key: ui
+    path: static/ui/build
 permissions:
   scopes:
     - read:jira-work
