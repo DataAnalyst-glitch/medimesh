@@ -43,3 +43,10 @@ Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and
 - New pure functions in `relay-core.js`: `explain`, `rejectedFor` (recalled, expired, uncertified, same_hospital, quantity_short), `analyze` (recommended + alternatives per need), `simulateWithdraw` (what-if), `impactSummary` (counts from real current data only). They appear in the find-matches result; `what-if` is a read-only UI resolver, not a Rovo action. No manifest permission change.
 - Recommended = fewest transfers, then earliest expiry, then distance. A relay is listed as an alternative with a note when it also serves another hospital's open need.
 - Verified on dev through `tools/run-live.mjs` (handler code with an API token); the `what-if` resolver is unit-tested and handler-tested, not yet clicked in the deployed UI.
+
+## Part 4: UI redesign
+- Page rebuilt (React + SVG + CSS only; no CDN, no web fonts, no new libraries, no manifest change). Glass panels, CSS-3D stage with parallax, SVG orbs, SMIL particles and travelling icons, camera ease to the chain, hop-by-hop reveal, explain/why-not/impact from the real find-matches result, read-only what-if, confirm sheet, status timeline (polls every 15 s while the tab is visible), Judge Tour.
+- Judge Tour only calls read resolvers (find-relay, what-if). Its step 5 opens the confirm sheet in PREVIEW mode with the confirm button disabled; `approve-exchange` is only reachable from the separate Approve flow.
+- When a relay chain exists, the UI plays the relay first (it contains the direct hop and serves another hospital's need) while the Recommended badge stays on the option the engine ranks first; this is stated on screen.
+- prefers-reduced-motion: no tilt, no camera ease, no particles; chain shown at once. SVG animations pause when the tab is hidden.
+- `MOCK=1 npx vite build` in `static/ui` builds a local preview (`preview/`, git-ignored) with the real core code on an in-memory fake Jira; it was used for screenshots and layout checks (no label overlaps, no horizontal overflow at 1920 and 420 px, no console errors).
