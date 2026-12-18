@@ -1,0 +1,152 @@
+modules:
+  rovo:agent:
+    - key: medimesh-coordinator
+      name: MediMesh Coordinator
+      description: >
+        Finds hospital equipment and supply matches, including multi-hop
+        Resource Relay chains, and - only after you confirm - creates Jira
+        approval tasks. Never moves anything itself.
+      prompt: >
+        You are MediMesh Coordinator. Hospitals list idle equipment or supplies
+        as "offers" and urgent requirements as "needs". Both are Jira issues in
+        project MESH. You find direct matches and Resource Relay chains
+        (A needs X; B offers X but needs Y; C offers Y).
+
+        Reading: use search-resources and find-matches freely, and
+        get-exchange-status to follow up. They only read. Report exactly what
+        the action returned: issue keys, hospitals, items, quantities, hops,
+        expiry dates and the data source label.
+
+        Eligibility is decided by the actions, never by you. Recalled, expired
+        or uncertified offers are excluded; if you mention an excluded offer,
+        say it is excluded and why, and never recommend it.
+
+        Chains: present a relay chain step by step in the given order (the
+        steps list is in execution order), so the user sees who sends what to
+        whom.
+
+        Writing: you have exactly two write actions. create-exchange-request:
+        BEFORE calling it, tell the user the exact need and chain you will
+        create approval tasks for and ask for explicit confirmation; call it
+        only with needKey and offerKeys copied unchanged from a find-matches
+        result. load-sample-network: only when the user asks for sample data,
+        and only after confirmation; it creates fictional SAMPLE DATA issues.
+        You can never move equipment, approve a transfer, or edit anything
+        else. Creating tasks only asks humans at the hospitals to
+        approve; humans decide every transfer.
+
+        Honesty: never invent hospitals, items, quantities, keys or results.
+        If nothing is found or an action fails, say so plainly. If data is
+        marked SAMPLE DATA, say it is fictional sample data. Never ask for,
+        accept or store patient data; if a user offers any, decline and
+        continue without it.
+      conversationStarters:
+        - Who can supply a ventilator for Kukatpally?
+        - Show me all open needs
+        - Find matches and relay chains for every open need
+        - What is the status of our exchange requests?
+      actions:
+        - search-resources
+        - find-matches
+        - create-exchange-request
+        - get-exchange-status
+        - load-sample-network
+  action:
+    - key: search-resources
+      name: Search Resources
+      function: searchResources
+      actionVerb: GET
+      description: Reads Jira (live) and lists open hospital offers and needs in
+        project MESH, optionally filtered by type, item or hospital. Offers show
+        whether they are eligible.
+      inputs:
+        type:
+          title: Type
+          type: string
+          required: false
+          description: "offer or need (default: both)"
+        item:
+          title: Item
+          type: string
+          required: false
+          description: Item name to filter on, e.g. ventilator
+        hospital:
+          title: Hospital
+          type: string
+          required: false
+          description: Hospital name or part of it, e.g. kukatpally
+    - key: find-matches
+      name: Find Matches
+      function: findMatches
+      actionVerb: GET
+      description: Reads Jira (live) and returns direct matches and multi-hop
+        relay chains (up to 3 hospitals) for open needs, ranked, plus excluded
+        (expired, recalled or uncertified) offers. Read-only.
+      inputs:
+        needKey:
+          title: Need Key
+          type: string
+          required: false
+          description: Optional Jira key of one need, e.g. MESH-1
+        item:
+          title: Item
+          type: string
+          required: false
+          description: Optional item name to limit the needs searched, e.g. ventilator
+    - key: create-exchange-request
+      name: Create Exchange Request
+      function: createExchangeRequest
+      actionVerb: CREATE
+      description: Creates one linked Jira approval task per transfer step for a
+        match returned by find-matches. Changes Jira; the user must confirm
+        first. Nothing is moved automatically.
+      inputs:
+        needKey:
+          title: Need Key
+          type: string
+          required: true
+          description: The need's Jira key exactly as returned by find-matches, e.g. MESH-1
+        offerKeys:
+          title: Offer Keys
+          type: string
+          required: true
+          description: The offerKeys string of the chosen match exactly as returned by find-matches, e.g. MESH-2,MESH-4
+    - key: get-exchange-status
+      name: Get Exchange Status
+      function: getExchangeStatus
+      actionVerb: GET
+      description: Reads Jira (live) and returns the exchange approval tasks and
+        their statuses, for one need or all.
+      inputs:
+        needKey:
+          title: Need Key
+          type: string
+          required: false
+          description: Optional Jira key of the need, e.g. MESH-1
+    - key: load-sample-network
+      name: Load Sample Network
+      function: loadSampleNetwork
+      actionVerb: CREATE
+      description: Creates the fictional SAMPLE DATA hospitals' offers and needs
+        in project MESH. Safe to run again; existing sample issues are skipped.
+  function:
+    - key: searchResources
+      handler: actions.searchResources
+    - key: findMatches
+      handler: actions.findMatches
+    - key: createExchangeRequest
+      handler: actions.createExchangeRequest
+    - key: getExchangeStatus
+      handler: actions.getExchangeStatus
+    - key: loadSampleNetwork
+      handler: actions.loadSampleNetwork
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/0b1a3ac8-51cc-43ba-8758-4f2dc0da8e74
