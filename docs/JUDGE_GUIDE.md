@@ -1,50 +1,68 @@
 # MediMesh judge guide
 
-MediMesh finds hospital equipment matches and multi-hop **Resource Relay** chains (A needs X; B offers X but needs Y; C offers Y) and, after a human approves, creates Jira approval tasks. It never moves anything itself. All data is fictional **SAMPLE DATA**; there is no patient data.
-
-## Quick start (about 30 seconds)
-1. **Install**: install MediMesh on your Jira site. Install link: **[PLACEHOLDER: add the Forge distribution/install link here]**. It asks for the same Jira read/write and Teamwork Graph read scopes as before; nothing new.
-2. **Load sample**: Jira > Apps > **MediMesh Network** > **Get started**. Step 1 picks the project (default MESH; you can use any project you can browse, MediMesh never creates projects). Step 2, **Load sample network**, creates fictional SAMPLE DATA.
-3. **Find relay**: click the need "Portable ventilator x1" and press **Find relay**. Then try the Rovo agent "MediMesh Coordinator" (step 4 in Get started).
-
-Also new: the **MediMesh relay** issue panel on need and exchange tasks (Apps icon under the issue title), the **MediMesh Network** dashboard gadget, and a daily "stuck nudge" comment (one per stuck task per stuck period; it never changes a status; "Run it once now" in Get started). Optional: name an Atlassian Team after a hospital (for example "Kukatpally") to see suggested approvers.
+MediMesh finds hospital equipment matches and multi-hop **Resource Relay** chains (A needs X; B offers X but needs Y; C offers Y). After a human confirms, it creates Jira approval tasks. It never moves anything itself. All data is fictional **SAMPLE DATA**; there is no patient data.
 
 ## Install
-- Install link: **[PLACEHOLDER: add the Forge distribution/install link here]**
-- Steps: open the link, choose your Jira site, accept the two scopes (`read:jira-work`, `write:jira-work`).
-- Use any Jira project you can browse (default key **MESH**; pick it in Get started). The app reads and writes only the chosen project. MediMesh never creates projects.
 
-## Load the sample network
-Easiest: **Get started > Load sample network** on the MediMesh Network page. Or in Rovo, open the **MediMesh Coordinator** agent and say: "Load the sample network" (confirm the card). It creates 8 fictional offers/needs; running it again creates nothing new.
+Install link: INSTALL_URL
 
-## The graph page
-Jira > Apps > **MediMesh Network**. Click the need "Portable ventilator x1" (Kukatpally), press **Find relay**: the chain draws edge by edge (Secunderabad -> Gachibowli: pulse oximeters; Gachibowli -> Kukatpally: ventilator). The recalled Madhapur ventilator is greyed and never proposed. **Approve exchange** creates linked Jira approval tasks; a status timeline follows. The page shows the measured lookup time.
+1. Open the link and choose your Jira site.
+2. Accept the permissions: read and write Jira work, and read-only Teamwork Graph (user and team). Every scope is explained in [ARCHITECTURE.md](ARCHITECTURE.md#scopes).
+3. Use any Jira project you can browse. The default key is **MESH**; pick another in Get started if you prefer. MediMesh never creates projects, so create or choose one first.
 
-## Rovo questions to ask
+## Start in minutes
+
+1. Jira > Apps > **MediMesh Network** > **Get started**.
+2. Step 1: pick the project and press **Use this project**.
+3. Step 2: **Load sample network**. It creates 8 fictional offers and needs, and running it again creates nothing new.
+
+## What to click, in order
+
+1. **Judge Tour** (header button): a read-only tour. Its last step only previews the confirmation sheet with the confirm button disabled.
+2. Select the need **Portable ventilator x1** (Kukatpally) and press **Find relay**. Expected: a chain draws edge by edge. Secunderabad sends pulse oximeters to Gachibowli, and Gachibowli sends a ventilator to Kukatpally. The recommended direct match is shown too, with a "why this path" line.
+3. Look at the recalled Madhapur ventilator: it is greyed out and never proposed. The counter "Unsafe offers excluded" shows 1.
+4. Select the Secunderabad offer and press **What if this hospital withdraws?** Expected: a SIMULATION banner; nothing is written to Jira.
+5. Press **Approve exchange**, read the confirmation sheet, and confirm. Expected: linked Jira approval tasks are created in your project, and a status timeline appears. This is the only step in this list that writes to Jira.
+6. Open one of the new tasks in Jira. The **MediMesh relay** panel shows the relay chain, approver and timeline.
+7. Optional: add the **MediMesh Network** gadget to a dashboard.
+8. Optional: in Get started, press **Run it once now** for the stuck nudge. It comments only on exchange tasks that are still To Do after the threshold (default 2 days), so on a fresh install it may report nothing.
+
+## Rovo questions
+
+Open Rovo chat and choose the agent **MediMesh Coordinator** (needs a plan that includes Rovo).
+
 - "Show me all open needs"
-- "Who can supply a ventilator for Kukatpally?" (then ask for relay chains; answer should show the 2-step chain)
+- "Who can supply a ventilator for Kukatpally?" Expected: a recommended option, alternatives, excluded offers with reasons, and one line of impact.
 - "Find matches and relay chains for every open need"
-- Confirm only when the agent asks: "Create the exchange request for that chain"
+- "Create the exchange request for that chain": the agent must ask you to confirm first. Say yes only if you want the tasks.
 - "What is the status of our exchange requests?"
+- "Which exchange tasks are stuck?"
 
-## Live vs unit-tested
-| Item | Status |
-|---|---|
-| Graph page resolvers (network, find-relay, approve/status), as the signed-in user, in the deployed app | Verified live (dev site: full flow; production site: read-only) |
-| Rovo agent in chat | Not yet verified by the builder; to be checked on production |
-| Relay/eligibility/ranking logic, FHIR adapter | Unit-tested (23 tests) |
-| FHIR adapter | **FHIR-ready (unit-tested)**, not connected to any server |
-| Live real-hospital directory | Not built |
+## Proactive trigger
 
-Egress: none. Scopes: Jira read/write only.
+Create a need in the chosen project with the labels `mesh-need`, `hospital-sample-<name>`, `item-<name>` and `mesh-sample`, and a summary ending in `x1`. Within about a minute one comment "MediMesh proposal (SAMPLE DATA)" appears. No tasks are created; the comment says a human must approve.
 
-## New: skill, proactive trigger, lifecycle, Teamwork Graph
-| Module | What to try | Human gate |
-|---|---|---|
-| Rovo skill `relay-planner` | Ask the agent "Who can supply a ventilator for Kukatpally?" The answer follows the skill: recommended, alternatives, excluded with reasons, impact | Skill demands confirmation before any write |
-| Trigger `avi:jira:created:issue` | Create a need in project MESH (labels `mesh-need`, `hospital-sample-<name>`, `item-<name>`, `mesh-sample`; summary ending `x1`). Within about a minute ONE comment "MediMesh proposal (SAMPLE DATA)" appears. No tasks are created | Comment says a human must approve; nothing is created |
-| `update-exchange-status` | After approval tasks exist, ask the agent to move a task to In Progress, then Done. It asks you to confirm first and refuses non-MediMesh issues | Confirmation card |
-| Stuck view | Ask "Which exchange tasks are stuck?" Uses real created time; threshold default 2 days (configurable) | Read-only |
-| Teamwork Graph approvers (needs the Phase 2 deploy and re-consent) | Create Atlassian Teams named like the hospitals; results then show "Teamwork Graph (live)" and approver names; without teams you see "No team mapped" | Approvers are suggestions; humans approve |
+## Suggested approvers (optional)
 
-Scopes: Phase 1 adds none. Phase 2 adds `read:graph:user:atlassian` and `read:graph:team:atlassian` (read-only; requires re-consent). Teamwork Graph is a Preview API; failures fall back to "No team mapped". Egress: none.
+Create an Atlassian Team named after a hospital (for example "Kukatpally"). Results then show "Teamwork Graph (live)" with suggested approvers. Without a team you see "No team mapped" and everything else works. Approvers are suggestions only.
+
+## Remove the sample data
+
+MediMesh has no delete function. Sample issues are ordinary Jira issues carrying the label `mesh-sample`, so remove them in Jira yourself:
+
+1. Issue search with JQL `labels = mesh-sample`.
+2. Select all > Bulk change > Delete (or move them to another project).
+3. Exchange tasks created by an approval carry the label `mesh-exchange`; remove them the same way with `labels = mesh-exchange`.
+4. The choice of project is stored as one small issue labelled `mesh-config`; delete it too with `labels = mesh-config`.
+
+## Intentionally not done
+
+- **No real hospital data.** The sample hospitals, items and quantities are fictional. There is no live hospital directory.
+- **No auto-approval.** MediMesh never approves or moves anything. Every transfer is a task for a person at the sending hospital.
+- **FHIR-ready is a unit-tested adapter only**, not connected to a server.
+- Distances are placeholders, not routing. No time or money savings are claimed.
+- Teamwork Graph is a Preview API; the scheduled nudge cannot use it as the app and mentions the assignee only.
+
+## What is tested
+
+`npm test` runs 82 unit tests: eligibility, ranking, the 3-hospital limit, idempotent sample load, validation, lifecycle, the FHIR adapter, the Teamwork Graph retry and paging logic, the nudge and panel logic. Live checks done by the builder are recorded in [DECISIONS.md](DECISIONS.md).

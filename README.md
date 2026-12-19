@@ -1,30 +1,80 @@
 # MediMesh
 
-Atlassian Forge app (Codegeist 2026, Healthcare). Hospitals list idle equipment/supplies (offers) and urgent requirements (needs) as Jira issues in project MESH. A Rovo agent finds direct matches and multi-hop Resource Relay chains, and, only after human confirmation, creates Jira approval tasks. The app never moves anything.
+**One hospital's idle equipment is another's lifeline.**
 
-All data in this repo is fictional SAMPLE DATA. No patient data.
+MediMesh is an Atlassian Forge app for Jira that matches hospitals' urgent equipment needs with other hospitals' idle offers, including multi-hop relay chains, and asks humans to approve every transfer. Built for Codegeist 2026 (Healthcare).
 
-## Quick start (about 30 seconds)
-1. **Install**: install MediMesh on your Jira site. Install link: **[PLACEHOLDER: add the Forge distribution/install link here]**. It asks for the same Jira read/write and Teamwork Graph read scopes as before; nothing new.
-2. **Load sample**: Jira > Apps > **MediMesh Network** > **Get started**. Step 1 picks the project (default MESH; you can use any project you can browse, MediMesh never creates projects). Step 2, **Load sample network**, creates fictional SAMPLE DATA.
-3. **Find relay**: click the need "Portable ventilator x1" and press **Find relay**. Then try the Rovo agent "MediMesh Coordinator" (step 4 in Get started).
+> All data in this repository and in the demo is fictional **SAMPLE DATA**. There is no patient data anywhere.
 
-Also new: the **MediMesh relay** issue panel on need and exchange tasks (Apps icon under the issue title), the **MediMesh Network** dashboard gadget, and a daily "stuck nudge" comment (one per stuck task per stuck period; it never changes a status; "Run it once now" in Get started). Optional: name an Atlassian Team after a hospital (for example "Kukatpally") to see suggested approvers.
+[![MediMesh demo](docs/video/thumbnail.png)](https://youtu.be/0djGn64nX5Q)
 
+Demo video: https://youtu.be/0djGn64nX5Q
 
-- Jira page **MediMesh Network** (Apps menu): graph of the network, relay drawing, Approve, status timeline. Source in `static/ui` (build with `npm run build` there).
-- The page has two themes: **Clinical Glass** (light, default) and **Command Center** (dark), switched in the header and remembered per viewer.
-- `src/lib/fhir-adapter.js`: FHIR-ready (unit-tested), not connected to any server.
-- `npm test` runs the unit tests.
-- `forge lint`, `forge deploy -e development`, `forge install`.
-- `node tools/run-live.mjs --site <site> --action <name>` runs a handler against a real Jira site (needs `FORGE_EMAIL` and `FORGE_API_TOKEN` in the environment; never commit them).
+## The problem
 
-See `docs/DECISIONS.md`.
+An ICU needs a portable ventilator. A hospital nearby has one sitting idle, but nobody knows. Today that gets sorted out with phone calls and group chats, and a recalled or expired device can slip into the conversation. MediMesh keeps offers and needs as Jira issues, finds the safe match, and leaves the decision to people.
 
-Judges: see `docs/JUDGE_GUIDE.md`.
+## What it does
 
-## Deeper Atlassian usage (agent, trigger, lifecycle, Teamwork Graph)
-- **Rovo skill `relay-planner`** (`agent/skills/relay-planner/SKILL.md`): a playbook for the agent (which action when, answer format, confirmation before writes, SAMPLE DATA wording).
-- **Proactive trigger** (`avi:jira:created:issue`, `src/trigger.js`): a new MESH need gets ONE comment "MediMesh proposal" with the recommended option, alternatives, excluded offers and impact. Nothing is created; a human must approve.
-- **Lifecycle**: action `update-exchange-status` (To Do, In Progress, Done, only for MediMesh tasks, after confirmation) and `get-exchange-status` with `view: stuck`.
-- **Teamwork Graph (read-only, Preview API)**: suggested approvers from an Atlassian Team named after a hospital. Optional: without a team the app shows "No team mapped" and works as before.
+- **Relay planner with eligibility rules.** Finds direct matches and Resource Relay chains up to 3 hospitals (A needs X; B offers X but needs Y; C offers Y). Recalled, expired and uncertified offers are never proposed; the rules live in code (`src/lib/relay-core.js`), not in a prompt, and are unit-tested.
+- **Explain, why-not and what-if.** Each result says why it was recommended and why other offers were rejected. "What if this hospital withdraws?" is a read-only simulation; nothing is written to Jira.
+- **Judge Tour.** A guided, read-only walk through the page. Its final step only previews the confirmation sheet, with the confirm button disabled.
+- **Rovo agent "MediMesh Coordinator"** with the **`relay-planner` skill**: answers in a fixed format (recommended, alternatives, excluded with reasons, impact) and asks for explicit confirmation before any write.
+- **Issue-created trigger.** A new need gets one "MediMesh proposal" comment. Nothing is created.
+- **Teamwork Graph approvers.** Name an Atlassian Team after a hospital and MediMesh suggests its first members as approvers. Suggestions only.
+- **Issue panel** (UI Kit) on need and exchange tasks: relay chain, approver, timeline, why this match.
+- **Dashboard gadget:** open needs, open offers, needs with a match, unsafe offers excluded, stuck exchanges.
+- **Daily stuck nudge.** One comment per stuck task per stuck period; it never changes a status.
+- **Get started onboarding** with a project picker (any project you can browse; MediMesh never creates projects) and a one-click sample load.
+
+Humans decide: creating exchange tasks only asks people at the hospitals to approve. MediMesh never moves equipment and never approves a transfer.
+
+![Get started](docs/img/get-started.png)
+
+## Quick start
+
+1. **Install** MediMesh on your Jira site (link in the [judge guide](docs/JUDGE_GUIDE.md#install)).
+2. **Load sample network:** Jira > Apps > **MediMesh Network** > **Get started** > **Load sample network**.
+3. **Find relay:** click the need "Portable ventilator x1" and press **Find relay**.
+
+Step by step, with Rovo questions and expected results: [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
+
+## Architecture
+
+Jira issues are the database (labels carry the data model). The page, panel and Rovo actions share one core that runs as the signed-in user. Diagram, modules, every scope and why: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Design decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+Layout:
+
+- `manifest.yml`: modules, scopes, Rovo agent and skill
+- `src/`: resolvers, Rovo actions, trigger, nudge; `src/lib/` holds the pure, tested core
+- `static/ui/`: Custom UI bundle (React, Vite) for the network page and the gadget
+- `src/frontend/panel.jsx`: UI Kit issue panel
+- `agent/skills/relay-planner/`: the Rovo skill
+- `test/`: unit tests; `tools/`: live-run helper and demo-video tooling
+
+## Honest limits
+
+- **SAMPLE DATA only.** Hospitals, items and quantities are fictional. Distances come from a static table of approximate area centres, a placeholder and not routing.
+- **FHIR-ready means a unit-tested adapter only** (`src/lib/fhir-adapter.js`, tested on a hand-written fictional bundle). It is not connected to any FHIR server.
+- **Rovo needs a plan that includes Rovo.** The page, panel, gadget and trigger work without it.
+- **Teamwork Graph is a Preview API.** Any failure shows "temporarily unavailable" or "No team mapped" and the main flow keeps working.
+- **The scheduled nudge cannot use the Teamwork Graph as the app** (`api.asApp()` has no graph client), so it mentions the task's assignee only.
+- No egress, no Forge storage, no real hospital directory.
+- No time or money savings are claimed.
+
+## Develop and test
+
+```
+npm install
+npm test            # node --test test/ (82 tests, all passing)
+forge lint          # manifest and code checks
+cd static/ui && npm install && npm run build    # Custom UI bundle
+forge deploy -e development
+forge install -e development
+```
+
+`node tools/run-live.mjs --site <site> --action <name>` runs a handler against a real Jira site and needs `FORGE_EMAIL` and `FORGE_API_TOKEN` in your environment. Never commit them.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Venkateswara Rao Pathuri.
