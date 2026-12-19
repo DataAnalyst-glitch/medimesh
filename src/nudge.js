@@ -13,8 +13,10 @@ const assumeTrustedRoute = forgeApi.assumeTrustedRoute || forgeApi.default?.assu
 
 // Paths contain only fixed strings and issue keys that Jira itself returned.
 const requestJira = (path, options) => api.asApp().requestJira(assumeTrustedRoute(path), options);
-// Teamwork Graph as the app is optional: if it is not available, tasks without an assignee get no approver suggestion.
-const requestTwg = (query, variables) => api.asApp().requestTeamworkGraph(query, variables);
+// Teamwork Graph as the APP: verified on a live site that api.asApp() has no requestTeamworkGraph, so the lookup is
+// only wired up if a future SDK adds it. Until then a task with no assignee gets a clear comment without a mention
+// (tasks created by MediMesh are assigned to the suggested approver when they are created, so they are mentioned).
+const requestTwg = typeof api.asApp().requestTeamworkGraph === 'function' ? (query, variables) => api.asApp().requestTeamworkGraph(query, variables) : null;
 
 export const handler = async () => {
   // project: null = every project that holds MediMesh exchange tasks. Logs are counts only.

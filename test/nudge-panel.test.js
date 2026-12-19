@@ -189,3 +189,39 @@ test('panel shows nothing on unrelated issues, offers, bad keys and unreadable i
     assert.deepEqual(await actions.getIssuePanel({ issueKey: key }), { status: 'OK', relevant: false }, String(key));
   }
 });
+
+test('nudge: unassigned task and the graph fails twice: a clear comment WITHOUT a mention, no crash, no error', async () => {
+  const jira = fakeJira(sampleAsJira());
+  await createActions(jira.request, () => new Date('2026-12-10T10:00:00Z'), null, { sleep: noSleep }).createExchangeRequest({ needKey: 'MESH-1', offerKeys: 'MESH-2,MESH-4' });
+  const task = jira.issues.find((i) => i.fields.labels.includes('mesh-step-2'));
+  task.fields.created = '2026-12-10T10:00:00.000+0000';
+  jira.issues[1].fields.reporter = { accountId: 'acc-reporter' };
+  const quiet = async (fn) => { const w = console.warn, l = console.log; console.warn = console.log = () => {}; try { return await fn(); } finally { console.warn = w; console.log = l; } };
+  for (const failing of [async () => ({ ok: false, status: 500, json: async () => ({}) }), async () => { throw new Error('asApp not allowed'); }, undefined]) {
+    task.comments.length = 0;
+    const r = await quiet(() => run(jira, { requestTwg: failing }));
+    assert.equal(r.failed, 0);
+    assert.deepEqual(r.nudged, [task.key]);
+    const text = JSON.stringify(task.comments[0].body);
+    assert.ok(!text.includes('"type":"mention"'));
+    assert.match(text, /No suggested approver is available/);
+  }
+});
+
+// ---------- The "MediMesh settings" marker issue must never count as data ----------
+test('marker issue: not an offer, need or exchange task anywhere (counts, search, find-matches, panel, nudge)', async () => {
+  const marker = jiraIssue('MESH-50', 'MediMesh settings (active project marker, please do not delete)', ['mesh-config']);
+  const jira = fakeJira([...sampleAsJira(), marker]);
+  const actions = createActions(jira.request, NOW, null, { sleep: noSleep });
+  const d = await actions.getDashboard();
+  assert.deepEqual([d.openNeeds, d.openOffers, d.needsWithMatch, d.unsafeExcluded, d.stuckExchanges], [4, 4, 3, 1, 0]);
+  const all = await actions.searchResources({});
+  assert.equal(all.count, 8);
+  assert.ok(!JSON.stringify(all).includes('MESH-50'));
+  assert.ok(!JSON.stringify(await actions.findMatches({})).includes('MESH-50'));
+  assert.equal((await actions.getNetwork()).hospitals.flatMap((h) => h.resources).some((r) => r.key === 'MESH-50'), false);
+  assert.equal((await actions.getExchangeStatus({})).count, 0);
+  assert.deepEqual(await actions.getIssuePanel({ issueKey: 'MESH-50' }), { status: 'OK', relevant: false });
+  assert.equal((await run(jira)).checked, 0, 'the nudge never looks at it');
+  assert.match(marker.fields.summary, /please do not delete/);
+});

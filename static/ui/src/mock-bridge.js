@@ -37,4 +37,4 @@ export async function invoke(name, payload = {}) {
 }
 export const router = { open: () => {} };
 // ?module=gadget previews the dashboard gadget.
-export const view = { getContext: async () => ({ extension: { type: params.get('module') === 'gadget' ? 'jira:dashboardGadget' : 'jira:globalPage' } }) };
+export const view = { theme: { enable: async () => {} }, getContext: async () => ({ extension: { type: params.get('module') === 'gadget' ? 'jira:dashboardGadget' : 'jira:globalPage' } }) };

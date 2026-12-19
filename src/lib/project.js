@@ -57,7 +57,7 @@ export async function saveProject(requestJira, key, now = () => new Date()) {
   if (!list.ok) return { ok: false, message: 'Could not read your projects. Nothing was changed.' };
   if (!list.projects.some((p) => p.key === wanted)) return { ok: false, message: `You cannot browse a project with key ${wanted}. Nothing was changed.` };
 
-  const description = `MediMesh remembers which project holds your hospital offers and needs. Last chosen: ${now().toISOString()}.\nThis issue is only a marker; MediMesh never uses it for matching. Deleting it resets the choice to ${DEFAULT_PROJECT}.`;
+  const description = `PLEASE DO NOT DELETE. MediMesh uses this issue to remember which project holds your hospital offers and needs. Last chosen: ${now().toISOString()}.\nIt is only a marker: it is never an offer, a need or an exchange task, and MediMesh never counts or matches it. If it is deleted, MediMesh falls back to project ${DEFAULT_PROJECT}.`;
   const existing = await searchIssues(requestJira, `project = ${wanted} AND labels = "${CONFIG_LABEL}" ORDER BY created ASC`, ['summary']);
   if (!existing.ok) return { ok: false, message: 'Could not check the project. Nothing was changed.' };
   const r = existing.issues[0]
