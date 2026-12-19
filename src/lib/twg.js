@@ -36,16 +36,29 @@ export const buildUserAri = (accountId) => (typeof accountId === 'string' && acc
 
 const nodesOf = (data, root) => (Array.isArray(data?.[root]?.edges) ? data[root].edges.map((e) => e && e.node).filter(Boolean) : []);
 
+// One short log line per failure (no user data), so a Preview-API problem can be diagnosed with `forge logs`.
+const logTwg = (what) => console.warn(`MediMesh Teamwork Graph unavailable: ${what}`);
+
 // Runs ONE query. Returns { ok:true, nodes } or { ok:false }. Never throws, never returns sample data.
 // HTTP 200 with a GraphQL `errors` array counts as a failure (Preview behaviour).
 export async function runTwgQuery(requestTwg, query, variables, root) {
   try {
     const res = await requestTwg(query, variables);
-    if (!res || !res.ok) return { ok: false };
+    if (!res || !res.ok) {
+      logTwg(`HTTP ${res?.status}`);
+      return { ok: false };
+    }
     const body = await res.json();
-    if (Array.isArray(body?.errors) && body.errors.length > 0) return { ok: false };
-    return { ok: true, nodes: nodesOf(body?.data, root) };
+    if (Array.isArray(body?.errors) && body.errors.length > 0) {
+      logTwg(`GraphQL errors: ${body.errors.slice(0, 2).map((e) => String(e?.message).slice(0, 200)).join(' | ')}`);
+      return { ok: false };
+    }
+    const nodes = nodesOf(body?.data, root);
+    // Diagnostic line: shape only (HTTP status, field names, node count and types). No names, ids or emails.
+    console.log(`MediMesh TWG ${root}: HTTP ${res.status}, data keys [${Object.keys(body?.data || {})}], ${nodes.length} node(s) [${[...new Set(nodes.map((n) => n.__typename))]}]`);
+    return { ok: true, nodes };
   } catch (e) {
+    logTwg(`exception: ${String(e?.message).slice(0, 200)}`);
     return { ok: false };
   }
 }
