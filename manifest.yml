@@ -5,6 +5,24 @@ modules:
       resource: ui
       resolver:
         function: ui-resolver
+  # Read-only panel on MediMesh exchange tasks and need issues (UI Kit). Empty on any other issue.
+  jira:issuePanel:
+    - key: medimesh-relay-panel
+      title: MediMesh relay
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: panel-ui
+      render: native
+      resolver:
+        function: ui-resolver
+  # Dashboard gadget (Custom UI, same bundle as the page): live counts for the chosen project.
+  jira:dashboardGadget:
+    - key: medimesh-dashboard-gadget
+      title: MediMesh Network
+      description: Open needs and offers, needs with a match, unsafe offers excluded and stuck exchanges.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: ui
+      resolver:
+        function: ui-resolver
   rovo:agent:
     - key: medimesh-coordinator
       name: MediMesh Coordinator
@@ -15,7 +33,8 @@ modules:
       prompt: >
         You are MediMesh Coordinator. Hospitals list idle equipment or supplies
         as "offers" and urgent requirements as "needs". Both are Jira issues in
-        project MESH. You find direct matches and Resource Relay chains
+        the user's MediMesh project (default MESH; the user can pick another in
+        the MediMesh Network page, and the actions use that choice). You find direct matches and Resource Relay chains
         (A needs X; B offers X but needs Y; C offers Y).
 
         Reading: for ANY question about finding, supplying or matching a need,
@@ -39,8 +58,11 @@ modules:
 
         Approvers: when find-matches returns suggestedApprovers with a source
         of "Teamwork Graph (live)", name each suggested approver and team next
-        to the step they belong to. When it says "No team mapped", say nothing
-        about approvers. Before create-exchange-request, say which tasks will
+        to the step they belong to. When its status is "unavailable", say that
+        Teamwork Graph is temporarily unavailable and suggest asking again in
+        a moment. When it says "No team mapped", say nothing about approvers.
+        If an action returns status NEEDS_SETUP or a message that there is no
+        data yet, relay that message and point to MediMesh Network > Get started. Before create-exchange-request, say which tasks will
         be assigned to which suggested approver (only those returned); tasks
         for unmapped hospitals stay unassigned. Approvers are suggestions only.
 
@@ -96,17 +118,20 @@ modules:
           - create-exchange-request
           - get-exchange-status
           - update-exchange-status
+  # Daily "stuck nudge": one comment per stuck exchange task per stuck period, never a status change.
+  scheduledTrigger:
+    - key: stuck-nudge-daily
+      function: stuckNudge
+      interval: day
   trigger:
-    # Proactive proposal: one comment on each new MESH need. Jira's created-issue event has no labels,
-    # so this filter selects project MESH and the handler checks the mesh-need label. See src/lib/trigger-core.js.
+    # Proactive proposal: one comment on each new need. Jira's created-issue event has no labels, and the data
+    # project is configurable, so the handler checks the mesh-need label in the issue's own project. See src/lib/trigger-core.js.
     - key: need-created-trigger
       function: needCreated
       events:
         - avi:jira:created:issue
       filter:
         ignoreSelf: true
-        expression: "event.issue.fields?.project?.key == 'MESH'"
-        onError: IGNORE_AND_LOG
   action:
     - key: search-resources
       name: Search Resources
@@ -246,9 +271,13 @@ modules:
       handler: trigger.handler
     - key: loadSampleNetwork
       handler: actions.loadSampleNetwork
+    - key: stuckNudge
+      handler: nudge.handler
 resources:
   - key: ui
     path: static/ui/build
+  - key: panel-ui
+    path: src/frontend/panel.jsx
 permissions:
   scopes:
     # Teamwork Graph, read-only (same pattern as the proven DealHandoff Radar app):

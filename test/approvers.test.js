@@ -79,7 +79,7 @@ test('resolveApprovers: errors, HTTP 200 with GraphQL errors, thrown errors and 
 const ctx = { principal: { accountId: 'acc-me' } };
 const seeded = (twg) => {
   const jira = fakeJira(sampleAsJira());
-  return { jira, actions: createActions(jira.request, NOW, twg) };
+  return { jira, actions: createActions(jira.request, NOW, twg, { sleep: async () => {} }) };
 };
 
 test('find-matches adds suggested approvers and the live source only when the graph answered', async () => {
@@ -93,14 +93,19 @@ test('find-matches adds suggested approvers and the live source only when the gr
   assert.ok(r.suggestedApprovers.hospitals.every((h) => h.approvers.every((a) => Object.keys(a).sort().join() === 'accountId,name')));
 });
 
-test('find-matches stays fully usable and says "No team mapped" when the graph fails or is empty', async () => {
+test('find-matches stays fully usable: "unavailable" when the graph fails, "No team mapped" when it is empty', async () => {
   for (const mode of ['http500', 'errors200', 'throw', 'empty200']) {
     const { actions } = seeded(fakeTwg({ ...WORLD, mode }));
     const r = await actions.findMatches({ needKey: 'MESH-1' }, ctx);
     assert.equal(r.status, 'OK', mode);
     assert.equal(r.relayChains.length, 1, mode);
     assert.equal(r.suggestedApprovers.source, null, mode);
-    assert.equal(r.suggestedApprovers.note, 'No team mapped');
+    // A graph that FAILED is reported as unavailable (with Retry in the UI); a graph that answered with nothing is "No team mapped".
+    if (mode === 'empty200') assert.equal(r.suggestedApprovers.note, 'No team mapped');
+    else {
+      assert.equal(r.suggestedApprovers.status, 'unavailable', mode);
+      assert.match(r.suggestedApprovers.note, /temporarily unavailable - retry/);
+    }
     assert.ok(r.recommended.steps.every((s) => s.approver === null));
   }
   const noClient = await seeded(null).actions.findMatches({ needKey: 'MESH-1' }, ctx);

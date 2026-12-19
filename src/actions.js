@@ -13,12 +13,13 @@ const unwrap = (m) => {
 const api = unwrap(forgeApi);
 const assumeTrustedRoute = forgeApi.assumeTrustedRoute || forgeApi.default?.assumeTrustedRoute;
 
-// Paths are built only from fixed strings and keys validated as MESH-<number>.
+// Paths are built only from fixed strings and issue keys validated against the chosen project.
 const requestJira = (path, options) => api.asUser().requestJira(assumeTrustedRoute(path), options);
 
 // Teamwork Graph is optional (read-only, Preview): approvers are suggested only when it answers.
 const requestTwg = (query, variables) => api.asUser().requestTeamworkGraph(query, variables);
 
+// The project is resolved on every call from the saved choice (default MESH), so the agent and the page agree.
 const actions = createActions(requestJira, () => new Date(), requestTwg);
 
 export const searchResources = actions.searchResources;

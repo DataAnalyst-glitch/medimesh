@@ -26,3 +26,11 @@ export function distanceKm(slugA, slugB) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 10) / 10;
 }
+
+// Reverse of hospitalName: "Gachibowli Sample Medical Centre" -> "sample-gachibowli"; "Foo Bar" -> "foo-bar".
+// Used where only the display name is known (the summary MediMesh wrote on an exchange task).
+export function slugForName(name) {
+  const text = String(name ?? '').trim();
+  const hit = Object.entries(HOSPITALS).find(([, h]) => h.name.toLowerCase() === text.toLowerCase());
+  return hit ? hit[0] : text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}

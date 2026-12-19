@@ -9,13 +9,14 @@
 // the teams of a few relevant people (the current user plus the reporters and
 // assignees of the hospital's MESH issues) and match team names to hospitals.
 //
-// Failure rule: ANY problem (error, HTTP 200 with errors, empty list, no match)
-// quietly yields "no team mapped" for that hospital. The main flow never breaks.
+// Failure rule: the main flow never breaks. A lookup that fails twice (one automatic retry) is reported as
+// graph: 'unavailable' so the UI can say so and offer Retry, instead of a misleading "No team mapped".
+// graph: 'none' means the graph answered but no team matched a hospital.
 // Only real graph data ever carries the label "Teamwork Graph (live)".
 // ============================================================
 import { tokens } from './relay-core.js';
 import { hospitalName } from './hospitals.js';
-import { TWG_LIVE_LABEL, USER_TEAMS_QUERY, TEAM_MEMBERS_QUERY, buildUserAri, runTwgQuery, toTeams, toMembers } from './twg.js';
+import { TWG_LIVE_LABEL, USER_TEAMS_QUERY, TEAM_MEMBERS_QUERY, buildUserAri, runTwgQuery, runTwgPaged, toTeams, toMembers } from './twg.js';
 
 // Safety caps: a few people, a few approvers, so one request never fans out widely.
 export const MAX_PEOPLE = 8;
@@ -32,15 +33,20 @@ export function teamMatchesHospital(teamName, hospitalSlug) {
 // requestTwg: (query, variables) => Response. hospitals: slugs. accountIds: people whose teams to inspect.
 // Returns { source, byHospital } where byHospital[slug] = { team, teamId, members:[{accountId,name}] } or null.
 // source is TWG_LIVE_LABEL only when at least one hospital was mapped from real graph data, otherwise null.
-export async function resolveApprovers(requestTwg, hospitals, accountIds) {
-  const none = { source: null, byHospital: Object.fromEntries(hospitals.map((h) => [h, null])) };
+// Returns { source, byHospital, graph } where graph is 'live' | 'none' | 'unavailable' | 'off'.
+export async function resolveApprovers(requestTwg, hospitals, accountIds, sleep) {
+  const none = { source: null, graph: 'off', byHospital: Object.fromEntries(hospitals.map((h) => [h, null])) };
+  let failures = 0;
   try {
     if (typeof requestTwg !== 'function' || hospitals.length === 0) return none;
     const people = [...new Set((accountIds || []).filter(Boolean))].slice(0, MAX_PEOPLE);
     const teamLists = await Promise.all(
       people.map(async (id) => {
         const ari = buildUserAri(id);
-        const r = ari ? await runTwgQuery(requestTwg, USER_TEAMS_QUERY, { userId: ari }, 'atlassianUserInTeams') : { ok: false };
+        if (!ari) return [];
+        // Paged: people can be in more than 25 teams.
+        const r = await runTwgPaged(requestTwg, USER_TEAMS_QUERY, { userId: ari }, 'atlassianUserInTeams', sleep);
+        if (!r.ok) failures++;
         return r.ok ? toTeams(r.nodes) : [];
       })
     );
@@ -55,16 +61,20 @@ export async function resolveApprovers(requestTwg, hospitals, accountIds) {
       const team = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name)).find((t) => teamMatchesHospital(t.name, slug));
       if (!team) continue;
       if (!membersCache.has(team.id)) {
-        const r = await runTwgQuery(requestTwg, TEAM_MEMBERS_QUERY, { teamAri: team.id }, 'atlassianTeamMembers');
+        const r = await runTwgQuery(requestTwg, TEAM_MEMBERS_QUERY, { teamAri: team.id }, 'atlassianTeamMembers', sleep);
+        if (!r.ok) failures++;
         membersCache.set(team.id, r.ok ? toMembers(r.nodes).slice(0, MAX_APPROVERS) : []);
       }
       const members = membersCache.get(team.id);
       if (members.length > 0) byHospital[slug] = { team: team.name, teamId: team.id, members };
     }
     const mapped = Object.values(byHospital).some(Boolean);
-    return { source: mapped ? TWG_LIVE_LABEL : null, byHospital };
+    const allMapped = hospitals.every((h) => byHospital[h]);
+    // Unavailable only matters if it could have changed the answer: some hospital is unmapped AND a call failed.
+    const graph = mapped && allMapped ? 'live' : failures > 0 ? 'unavailable' : mapped ? 'live' : 'none';
+    return { source: mapped ? TWG_LIVE_LABEL : null, byHospital, graph };
   } catch (e) {
-    return none;
+    return { ...none, graph: 'unavailable' };
   }
 }
 

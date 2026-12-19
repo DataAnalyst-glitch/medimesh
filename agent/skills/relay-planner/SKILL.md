@@ -1,7 +1,7 @@
 ---
 name: relay-planner
-description: Plans hospital equipment and supply transfers in Jira project MESH. Use when asked who can supply an item, to find direct matches or relay chains, to check or progress exchange approval tasks, or to find stuck tasks. Always reads live data through actions; never moves anything.
-compatibility: Requires the MediMesh actions and Jira project MESH. Works with SAMPLE DATA and live Jira issues.
+description: Plans hospital equipment and supply transfers in the MediMesh Jira project (default MESH; the user can pick another in MediMesh Network > Get started). Use when asked who can supply an item, to find direct matches or relay chains, to check or progress exchange approval tasks, or to find stuck tasks. Always reads live data through actions; never moves anything.
+compatibility: Requires the MediMesh actions and the MediMesh Jira project (default MESH; the user can pick another in MediMesh Network > Get started). Works with SAMPLE DATA and live Jira issues.
 metadata:
   app: medimesh
   data: SAMPLE DATA unless the result says otherwise
@@ -36,7 +36,10 @@ A relay chain is: A needs X, B offers X but itself needs Y, C offers Y.
    (recalled, expired, uncertified, same hospital, quantity short). Never recommend an excluded offer.
 4. **Impact** - one line from the `impact` field.
 5. **Suggested approvers** - only when the result contains them (a Teamwork Graph team and its members).
-   If it does not, say nothing about approvers. Never guess names.
+   If it does not, say nothing about approvers. Never guess names. If its `status` is `unavailable`, say that
+   Teamwork Graph is temporarily unavailable and the user can ask again in a moment.
+6. **No data yet** - if an action returns status `NEEDS_SETUP`, or says the project has no MediMesh data, relay the
+   message and point to MediMesh Network > Get started (pick a project, load the sample network). Never call this an error.
 
 If the result has a `message` saying nothing matched, say so plainly and quote the message.
 If a need already has a "MediMesh proposal" comment in Jira, you may refer to it; do not claim you wrote it.

@@ -204,3 +204,27 @@ h3 { margin:14px 0 8px; font-size:15px; font-weight:600; }
 .reduced *, .reduced *::before, .reduced *::after { animation-duration:.001s !important; animation-iteration-count:1 !important; transition:none !important; }
 .reduced .stage-svg { transform:none; }
 @media (prefers-reduced-motion: reduce) { .stage-svg { transform:none !important; } .camera { transition:none; } * { animation-duration:.001s !important; animation-iteration-count:1 !important; } }
+
+/* ---- Get started panel, Teamwork Graph retry chip, dashboard gadget ---- */
+.chip-warn { background:var(--need-bg); color:var(--need); border-color:var(--need-fill); }
+.setup { padding:14px 18px; }
+.setup-head { display:flex; justify-content:space-between; align-items:center; }
+.setup h2 small { font-size:13px; font-weight:500; color:var(--dim); margin-left:8px; }
+.steps { list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(2,1fr); gap:10px 22px; }
+.steps li { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--line); }
+.steps p { margin:2px 0 6px; color:var(--dim); font-size:14px; }
+.steps em { font-style:normal; color:var(--dim); font-weight:500; }
+.steps .glyph { width:26px; height:26px; flex:none; display:grid; place-items:center; border-radius:50%; font-weight:700; border:1.5px solid var(--ex-fill); color:var(--ex); }
+.step-done .glyph { background:var(--offer-bg); color:var(--offer); border-color:var(--offer-fill); }
+.step-todo .glyph { background:var(--need-bg); color:var(--need); border-color:var(--need-fill); }
+.step-try .glyph { background:var(--path-bg); color:var(--path); border-color:var(--path-fill); }
+.setup .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.setup select { font:inherit; padding:7px 10px; border-radius:10px; border:1px solid var(--line); background:var(--btn); color:var(--text); max-width:100%; }
+.setup-foot { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; color:var(--dim); font-size:14px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.gadget { min-height:0; padding:12px; gap:10px; }
+.gadget-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.gadget-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+.gadget .stat { transform:none; }
+.stat.c-crit b { color:var(--crit); }
+@media (max-width:900px) { .steps { grid-template-columns:1fr; } }

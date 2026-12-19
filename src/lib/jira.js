@@ -7,14 +7,18 @@
 export const PROJECT_KEY = 'MESH';
 export const DATA_LABEL = 'Jira (live)';
 export const ERROR_LABEL = 'Jira (error)';
-const NEED_OR_OFFER_JQL = `project = ${PROJECT_KEY} AND labels in ("mesh-offer", "mesh-need") AND statusCategory != Done ORDER BY key ASC`;
-const ISSUE_KEY = /^MESH-\d{1,9}$/;
+const needOrOfferJql = (project) => `project = ${project} AND labels in ("mesh-offer", "mesh-need") AND statusCategory != Done ORDER BY key ASC`;
+// Jira project keys: an uppercase letter, then up to 9 uppercase letters, digits or underscores.
+export const PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,9}$/;
+const ANY_ISSUE_KEY = /^[A-Z][A-Z0-9_]{1,9}-\d{1,9}$/;
 const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
-export function normaliseKey(value) {
+// Returns an upper-case issue key that belongs to `project`, or null. Keys are validated before they
+// are put into a URL or JQL, so nothing else can ever reach a request path.
+export function normaliseKey(value, project = PROJECT_KEY) {
   if (typeof value !== 'string') return null;
   const key = value.trim().toUpperCase();
-  return ISSUE_KEY.test(key) ? key : null;
+  return ANY_ISSUE_KEY.test(key) && key.startsWith(`${project}-`) ? key : null;
 }
 
 // Jira v3 wants rich text as ADF. One paragraph per non-empty line.
@@ -67,17 +71,17 @@ export async function searchIssues(requestJira, jql, fields) {
 // reporter and assignee are read only to find people whose Teamwork Graph teams may map to a hospital.
 export const RESOURCE_FIELDS = ['summary', 'labels', 'priority', 'status', 'reporter', 'assignee'];
 
-// All open offers and needs in MESH.
-export const loadResourceIssues = (requestJira) => searchIssues(requestJira, NEED_OR_OFFER_JQL, RESOURCE_FIELDS);
+// All open offers and needs in the project.
+export const loadResourceIssues = (requestJira, project = PROJECT_KEY) => searchIssues(requestJira, needOrOfferJql(project), RESOURCE_FIELDS);
 
 // Creates one issue; returns { ok, key } or the failure.
-export async function createIssue(requestJira, { summary, description, labels, priority, assigneeAccountId, issueType = 'Task' }) {
+export async function createIssue(requestJira, { project = PROJECT_KEY, summary, description, labels, priority, assigneeAccountId, issueType = 'Task' }) {
   const r = await send(requestJira, '/rest/api/3/issue', {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({
       fields: {
-        project: { key: PROJECT_KEY },
+        project: { key: project },
         issuetype: { name: issueType },
         summary: String(summary).slice(0, 200),
         description: toAdf(description),
@@ -108,6 +112,10 @@ export const getIssue = (requestJira, key, fields) =>
 // Adds one plain-text comment (converted to ADF) to an issue.
 export const addComment = (requestJira, key, text) =>
   send(requestJira, `/rest/api/3/issue/${key}/comment`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ body: toAdf(text) }) });
+
+// Adds a comment from a ready-made ADF document (used when the comment needs an @mention).
+export const addAdfComment = (requestJira, key, adfBody) =>
+  send(requestJira, `/rest/api/3/issue/${key}/comment`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ body: adfBody }) });
 
 // Lists the comments of an issue (first 100 are enough to find our own marker comment).
 export const listComments = (requestJira, key) =>

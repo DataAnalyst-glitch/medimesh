@@ -10,12 +10,15 @@
 // The app NEVER moves anything. It only creates Jira tasks that ask humans to approve.
 // ============================================================
 import { issueToRecord, ineligibleReason, findMatches, resolveNeeds, analyze, simulateWithdraw, NEED_KEY } from './relay-core.js';
-import { hospitalName, HOSPITALS } from './hospitals.js';
+import { resolveProject, listBrowsableProjects, saveProject, DEFAULT_PROJECT } from './project.js';
+import { parseStepSummary, offerKeysFromChainLabel, chainNames, buildTimeline } from './panel-core.js';
+import { runStuckNudge, configuredStuckDays } from './nudge-core.js';
+import { hospitalName, HOSPITALS, slugForName } from './hospitals.js';
 import { SAMPLE_ISSUES, SAMPLE_DESCRIPTION, labelsFor } from './sample-data.js';
 import {
   DATA_LABEL,
   ERROR_LABEL,
-  PROJECT_KEY,
+  PROJECT_KEY_PATTERN,
   normaliseKey,
   loadResourceIssues,
   searchIssues,
@@ -24,7 +27,9 @@ import {
   getIssue,
   addComment,
   getTransitions,
-  doTransition
+  doTransition,
+  listComments,
+  send
 } from './jira.js';
 import { resolveApprovers, annotateOption, approverSummary } from './approvers.js';
 import { normaliseTarget, planTransition, pickTransition, STEP, ageHours, isStuck, DEFAULT_STUCK_DAYS } from './lifecycle.js';
@@ -33,8 +38,19 @@ const slug = (v) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, 
 const fail = (message) => ({ status: 'ERROR', dataLabel: ERROR_LABEL, message });
 
 // requestTwg is optional: without it (or when Teamwork Graph fails) approvers are simply not suggested.
-export function createActions(requestJira, now = () => new Date(), requestTwg = null) {
+// options.project: a fixed project key (tests, background code). Without it the saved choice (a Jira project
+// property, see project.js) is read, falling back to MESH, so the page, the agent and the skill use the same project.
+// options.sleep: replaces the real pause before the Teamwork Graph retry (tests).
+export function createActions(requestJira, now = () => new Date(), requestTwg = null, options = {}) {
   const today = () => now().toISOString().slice(0, 10);
+  const projectKey = async () => options.project || (await resolveProject(requestJira)).key;
+  // Friendly "nothing here yet" answer instead of an error when the project is missing or unreadable.
+  const needsSetup = (project, why) => ({
+    status: 'NEEDS_SETUP',
+    dataLabel: DATA_LABEL,
+    project,
+    message: `MediMesh has no data to read yet: ${why} Open Jira > Apps > MediMesh Network and use "Get started" to pick a project and load the sample network.`
+  });
 
   const toView = (r) => ({
     key: r.key,
@@ -52,7 +68,8 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
 
   // READ (UI only, not a Rovo action): hospitals with coordinates and their open offers/needs.
   async function getNetwork() {
-    const { records, error } = await loadRecords();
+    const project = await projectKey();
+    const { records, error } = await loadRecords(project);
     if (error) return error;
     const slugs = [...new Set(records.map((r) => r.hospital))].sort();
     const hospitals = slugs
@@ -67,6 +84,7 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
     return {
       status: 'OK',
       dataLabel: DATA_LABEL,
+      project,
       checkedOn: today(),
       hospitals,
       hiddenWithoutCoordinates: slugs.length - hospitals.length,
@@ -76,9 +94,10 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
 
   // Loads open offers/needs as records, or an error object.
   // Also returns, per hospital, the accountIds of reporters/assignees of its issues (used only to find its Team).
-  async function loadRecords() {
-    const r = await loadResourceIssues(requestJira);
-    if (!r.ok) return { error: fail(r.message) };
+  async function loadRecords(project) {
+    const r = await loadResourceIssues(requestJira, project);
+    // 400/404 = the project does not exist or the user cannot browse it: guide, do not error.
+    if (!r.ok) return { error: r.status === 400 || r.status === 404 ? needsSetup(project, `project ${project} was not found or you cannot browse it.`) : fail(r.message) };
     const records = [];
     const people = {};
     for (const issue of r.issues) {
@@ -93,14 +112,15 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
 
   // Suggested approvers for these hospitals. Never throws; any failure means "no team mapped".
   const approversFor = (hospitals, people, context) =>
-    resolveApprovers(requestTwg, hospitals, [context?.principal?.accountId, ...hospitals.flatMap((h) => people?.[h] || [])]);
+    resolveApprovers(requestTwg, hospitals, [context?.principal?.accountId, ...hospitals.flatMap((h) => people?.[h] || [])], options.sleep);
 
   // READ: lists open offers/needs, optionally filtered. Offers show whether they are eligible.
   async function searchResources(payload = {}) {
     const type = slug(payload.type);
     const item = slug(payload.item);
     const hospital = slug(payload.hospital);
-    const { records, error } = await loadRecords();
+    const project = await projectKey();
+    const { records, error } = await loadRecords(project);
     if (error) return error;
     const results = records
       .filter((r) => (!type || r.type === type) && (!item || r.item.includes(item)) && (!hospital || r.hospital.includes(hospital)))
@@ -111,7 +131,7 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
       dataLabel: DATA_LABEL,
       count: results.length,
       results,
-      ...(results.length === 0 ? { message: 'No open offers or needs match that filter.' } : {})
+      ...(results.length === 0 ? { message: records.length === 0 ? `No MediMesh offers or needs exist in project ${project} yet. Ask to "load the sample network" or open MediMesh Network > Get started.` : 'No open offers or needs match that filter.' } : {})
     };
   }
 
@@ -119,14 +139,15 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
   // Inputs are forgiving: needKey may be MESH-1, a hospital name or an item name; item and hospital are
   // matched case-insensitively by words; quantity may be a string or a number.
   async function findMatchesAction(payload = {}, context = null) {
-    const { records, error, people } = await loadRecords();
+    const project = await projectKey();
+    const { records, error, people } = await loadRecords(project);
     if (error) return error;
     const sel = resolveNeeds(records, payload);
     if (sel.needs.length === 0) {
       const open = records.filter((r) => r.type === 'need').map((n) => `${n.key} ${n.itemName} x${n.quantity} (${hospitalName(n.hospital)})`);
       return {
         status: 'OK', dataLabel: DATA_LABEL, checkedOn: today(), directMatches: [], relayChains: [], excluded: [], plans: [], rejected: [], impact: analyze(records, { today: today() }).impact,
-        message: `No open need matches that request. Open needs: ${open.length ? open.join('; ') : 'none'}.`
+        message: `No open need matches that request. Open needs: ${open.length ? open.join('; ') : 'none'}.${records.length === 0 ? ` Project ${project} has no MediMesh data yet: ask to "load the sample network" or open MediMesh Network > Get started.` : ''}`
       };
     }
     const result = analyze(records, { today: today(), needKeys: sel.needs.map((n) => n.key) });
@@ -155,7 +176,9 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
         : {
             suggestedApprovers: approvers.source
               ? { source: approvers.source, hospitals: approverSummary(approvers.byHospital), unmapped: hospitals.filter((h) => !approvers.byHospital[h]).map(hospitalName) }
-              : { source: null, hospitals: [], note: 'No team mapped' }
+              : approvers.graph === 'unavailable'
+                ? { source: null, status: 'unavailable', hospitals: [], note: 'Teamwork Graph temporarily unavailable - retry' }
+                : { source: null, hospitals: [], note: 'No team mapped' }
           }),
       ...(nothing ? { message: 'No eligible direct match or relay chain was found. See rejected for the reason each same-item offer was not used.' } : {})
     };
@@ -164,8 +187,8 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
   // READ-ONLY (UI what-if, not a Rovo action): re-run matching without one offer or one hospital's offers.
   async function whatIf(payload = {}) {
     if (!payload.offerKey && !payload.hospital) return fail('Give offerKey or hospital for the what-if.');
-    if (payload.offerKey && !NEED_KEY.test(String(payload.offerKey).trim())) return fail(`"${payload.offerKey}" is not a MESH issue key.`);
-    const { records, error } = await loadRecords();
+    if (payload.offerKey && !NEED_KEY.test(String(payload.offerKey).trim())) return fail(`"${payload.offerKey}" is not a Jira issue key.`);
+    const { records, error } = await loadRecords(await projectKey());
     if (error) return error;
     const sel = payload.needKey ? resolveNeeds(records, { needKey: payload.needKey }) : null;
     const r = simulateWithdraw(records, { offerKey: payload.offerKey, hospital: payload.hospital }, { today: today(), needKeys: sel ? sel.needs.map((n) => n.key) : null });
@@ -175,12 +198,13 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
   // WRITE: creates one linked Jira task per transfer step, after Rovo's confirmation card.
   // The chain is re-derived from live data, so only a currently eligible match can be requested.
   async function createExchangeRequest(payload = {}, context = null) {
-    const needKey = normaliseKey(payload.needKey);
-    const offerKeys = String(payload.offerKeys || '').split(',').map(normaliseKey);
+    const project = await projectKey();
+    const needKey = normaliseKey(payload.needKey, project);
+    const offerKeys = String(payload.offerKeys || '').split(',').map((k) => normaliseKey(k, project));
     if (!needKey || offerKeys.length === 0 || offerKeys.some((k) => !k)) {
-      return fail('needKey and offerKeys must be MESH issue keys, exactly as returned by find-matches. Nothing was changed.');
+      return fail(`needKey and offerKeys must be ${project} issue keys, exactly as returned by find-matches. Nothing was changed.`);
     }
-    const { records, error, people } = await loadRecords();
+    const { records, error, people } = await loadRecords(project);
     if (error) return error;
     const found = findMatches(records, { today: today(), needKey });
     const match = [...found.directMatches, ...found.relayChains].find((m) => m.offerKeys === offerKeys.join(','));
@@ -191,7 +215,7 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
     const chainLabel = `mesh-chain-${offerKeys.join('_')}`;
     const existing = await searchIssues(
       requestJira,
-      `project = ${PROJECT_KEY} AND labels = "mesh-exchange" AND labels = "mesh-need-${needKey}" AND labels = "${chainLabel}" AND statusCategory != Done`,
+      `project = ${project} AND labels = "mesh-exchange" AND labels = "mesh-need-${needKey}" AND labels = "${chainLabel}" AND statusCategory != Done`,
       ['summary', 'status']
     );
     if (!existing.ok) return fail(`${existing.message} Nothing was changed.`);
@@ -217,6 +241,7 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
         ...(offer?.sample ? [SAMPLE_DESCRIPTION] : [])
       ];
       const fields = {
+        project,
         summary: `[MediMesh] Approve transfer ${step.order}/${match.steps.length}: ${step.item} x${step.quantity}, ${step.fromName} to ${step.toName}`,
         description: lines.join('\n'),
         priority: step.needPriority,
@@ -257,12 +282,13 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
   // Optional view "stuck": only tasks still To Do for at least `stuckDays` (default 2) days, measured from
   // Jira's real created time. The threshold is a configurable default, never a measured fact.
   async function getExchangeStatus(payload = {}) {
-    const needKey = payload.needKey ? normaliseKey(payload.needKey) : null;
-    if (payload.needKey && !needKey) return fail(`"${payload.needKey}" is not a MESH issue key.`);
+    const project = await projectKey();
+    const needKey = payload.needKey ? normaliseKey(payload.needKey, project) : null;
+    if (payload.needKey && !needKey) return fail(`"${payload.needKey}" is not a ${project} issue key.`);
     const stuckView = slug(payload.view) === 'stuck';
     const days = Number(payload.stuckDays);
     const stuckDays = Number.isFinite(days) && days > 0 ? days : DEFAULT_STUCK_DAYS;
-    const jql = `project = ${PROJECT_KEY} AND labels = "mesh-exchange"${needKey ? ` AND labels = "mesh-need-${needKey}"` : ''} ORDER BY key ASC`;
+    const jql = `project = ${project} AND labels = "mesh-exchange"${needKey ? ` AND labels = "mesh-need-${needKey}"` : ''} ORDER BY key ASC`;
     const r = await searchIssues(requestJira, jql, ['summary', 'labels', 'status', 'created']);
     if (!r.ok) return fail(r.message);
     const nowDate = now();
@@ -294,9 +320,10 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
   // WRITE: moves a MediMesh-created exchange task To Do -> In Progress -> Done and comments on it.
   // Runs as the user; Jira refuses transitions the user is not allowed to make. Rovo shows a confirmation first.
   async function updateExchangeStatus(payload = {}) {
-    const taskKey = normaliseKey(payload.taskKey);
+    const project = await projectKey();
+    const taskKey = normaliseKey(payload.taskKey, project);
     const target = normaliseTarget(payload.status);
-    if (!taskKey) return fail('taskKey must be a MESH issue key. Nothing was changed.');
+    if (!taskKey) return fail(`taskKey must be a ${project} issue key. Nothing was changed.`);
     if (!target) return fail('status must be "In Progress" or "Done". Nothing was changed.');
     const issue = await getIssue(requestJira, taskKey, ['summary', 'labels', 'status']);
     if (!issue.ok) return fail(`${issue.message} Nothing was changed.`);
@@ -332,8 +359,9 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
 
   // SETUP: creates the fictional sample network once; re-running creates nothing new.
   async function loadSampleNetwork() {
-    const existing = await searchIssues(requestJira, `project = ${PROJECT_KEY} AND labels = "mesh-sample" AND labels in ("mesh-offer", "mesh-need")`, ['labels']);
-    if (!existing.ok) return fail(existing.message);
+    const project = await projectKey();
+    const existing = await searchIssues(requestJira, `project = ${project} AND labels = "mesh-sample" AND labels in ("mesh-offer", "mesh-need")`, ['labels']);
+    if (!existing.ok) return existing.status === 400 || existing.status === 404 ? needsSetup(project, `project ${project} was not found or you cannot browse it.`) : fail(existing.message);
     const have = new Set(existing.issues.flatMap((i) => i.fields.labels || []));
     const createdKeys = [];
     let skipped = 0;
@@ -342,12 +370,169 @@ export function createActions(requestJira, now = () => new Date(), requestTwg = 
         skipped++;
         continue;
       }
-      const r = await createIssue(requestJira, { summary: s.summary, description: SAMPLE_DESCRIPTION, labels: labelsFor(s), priority: s.priority });
-      if (!r.ok) return { status: 'ERROR', dataLabel: ERROR_LABEL, message: r.message, createdKeys };
+      const r = await createIssue(requestJira, { project, summary: s.summary, description: SAMPLE_DESCRIPTION, labels: labelsFor(s), priority: s.priority });
+      if (!r.ok) return { status: 'ERROR', dataLabel: ERROR_LABEL, message: `${r.message} (Sample issues are created as type "Task" in project ${project}; the project needs that issue type and permission to create issues.)`, createdKeys };
       createdKeys.push(r.key);
     }
-    return { status: 'OK', dataLabel: DATA_LABEL, created: createdKeys.length, skippedExisting: skipped, createdKeys, note: 'SAMPLE DATA: fictional hospitals, no patient data.' };
+    return { status: 'OK', dataLabel: DATA_LABEL, project, created: createdKeys.length, skippedExisting: skipped, createdKeys, note: 'SAMPLE DATA: fictional hospitals, no patient data.' };
   }
 
-  return { whatIf, getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, updateExchangeStatus, loadSampleNetwork };
+  // ---------- Onboarding (UI only, not Rovo actions) ----------
+
+  // READ: the "Get started" checklist with LIVE status. Never an error for an empty or missing project.
+  async function getSetup(payload = {}, context = null) {
+    const resolved = options.project ? { key: options.project, source: 'fixed' } : await resolveProject(requestJira);
+    const project = resolved.key;
+    const [list, loaded] = await Promise.all([listBrowsableProjects(requestJira), loadResourceIssues(requestJira, project)]);
+    const projectFound = loaded.ok;
+    const records = loaded.ok ? loaded.issues.map(issueToRecord).filter(Boolean) : [];
+    const offers = records.filter((r) => r.type === 'offer').length;
+    const needs = records.filter((r) => r.type === 'need').length;
+    // Step c (optional): do the hospitals map to Teams? Only checked when there is data, and it never fails the checklist.
+    let teams = { graph: 'off', mapped: 0, total: 0 };
+    if (records.length > 0 && requestTwg) {
+      const slugs = [...new Set(records.map((r) => r.hospital))];
+      const people = loaded.issues.flatMap((i) => [i.fields?.reporter?.accountId, i.fields?.assignee?.accountId]);
+      const found = await resolveApprovers(requestTwg, slugs, [context?.principal?.accountId, ...people], options.sleep);
+      teams = { graph: found.graph, mapped: Object.values(found.byHospital).filter(Boolean).length, total: slugs.length };
+    }
+    return {
+      status: 'OK',
+      dataLabel: DATA_LABEL,
+      project,
+      projectSource: resolved.source,
+      projects: list.projects,
+      projectsError: list.ok ? null : list.message,
+      sampleData: records.some((r) => r.sample),
+      steps: [
+        { id: 'project', done: projectFound, detail: projectFound ? `Using project ${project}${resolved.source === 'default' ? ' (default)' : ''}.` : `Project ${project} was not found or you cannot browse it. Pick another below.` },
+        { id: 'data', done: records.length > 0, detail: records.length > 0 ? `${needs} open need(s) and ${offers} open offer(s) found${records.some((r) => r.sample) ? ' (SAMPLE DATA)' : ''}.` : 'No offers or needs yet. Load the sample network, or create issues with the mesh-need / mesh-offer labels.' },
+        { id: 'teams', optional: true, done: teams.mapped > 0, graph: teams.graph, mapped: teams.mapped, total: teams.total, detail: teams.graph === 'unavailable' ? 'Teamwork Graph temporarily unavailable. Retry in a moment.' : teams.total === 0 ? 'Optional. Load data first, then create an Atlassian Team named after a hospital (for example "Kukatpally") to see suggested approvers.' : `${teams.mapped} of ${teams.total} hospital(s) mapped to a Team. Optional: name a Team after a hospital to suggest approvers.` },
+        { id: 'agent', manual: true, done: false, detail: 'Open Rovo chat and ask the "MediMesh Coordinator" agent: "Who can supply a ventilator for Kukatpally?"' }
+      ]
+    };
+  }
+
+  // WRITE (stores only the user's own project choice): validates that the user can browse the project.
+  async function setProject(payload = {}) {
+    const r = await saveProject(requestJira, payload.key, now);
+    return r.ok ? { status: 'OK', dataLabel: DATA_LABEL, project: r.key } : fail(r.message);
+  }
+
+  // READ (dashboard gadget): live counts only. Nothing is estimated.
+  async function getDashboard() {
+    const project = await projectKey();
+    const { records, error } = await loadRecords(project);
+    if (error) return error;
+    const impact = analyze(records, { today: today() }).impact;
+    const stuck = await getExchangeStatus({ view: 'stuck' });
+    return {
+      status: 'OK',
+      dataLabel: DATA_LABEL,
+      project,
+      empty: records.length === 0,
+      sampleData: records.some((r) => r.sample),
+      openNeeds: impact.openNeeds,
+      openOffers: impact.openOffers,
+      needsWithMatch: impact.matchedNeeds,
+      unsafeExcluded: impact.excludedUnsafe,
+      stuckExchanges: stuck.status === 'OK' ? stuck.count : null,
+      stuckDays: stuck.stuckThresholdDays ?? DEFAULT_STUCK_DAYS
+    };
+  }
+
+  // On-demand run of the daily nudge (testing/demo), limited to the chosen project, as the signed-in user.
+  async function runNudgeNow() {
+    const project = await projectKey();
+    const result = await runStuckNudge({ requestJira, requestTwg, now, project, stuckDays: configuredStuckDays(options.stuckDaysEnv), sleep: options.sleep });
+    return { status: 'OK', dataLabel: DATA_LABEL, project, ...result };
+  }
+
+  // ---------- Issue panel (read-only) ----------
+
+  // READ: everything the "MediMesh relay" panel shows for one issue. Unrelated issues get { relevant: false }.
+  async function getIssuePanel(payload = {}, context = null) {
+    const issueKey = String(payload.issueKey ?? '').trim().toUpperCase();
+    const project = issueKey.slice(0, issueKey.lastIndexOf('-'));
+    if (!PROJECT_KEY_PATTERN.test(project) || normaliseKey(issueKey, project) !== issueKey) return { status: 'OK', relevant: false };
+    const issue = await send(requestJira, `/rest/api/3/issue/${issueKey}?fields=summary,labels,status,created,assignee&expand=changelog`, { method: 'GET', headers: { Accept: 'application/json' } });
+    if (!issue.ok) return { status: 'OK', relevant: false };
+    const labels = issue.body?.fields?.labels || [];
+    const isExchange = labels.includes('mesh-exchange');
+    const isNeed = !isExchange && labels.includes('mesh-need');
+    if (!isExchange && !isNeed) return { status: 'OK', relevant: false };
+
+    const needKey = isExchange ? labels.find((l) => l.startsWith('mesh-need-'))?.slice('mesh-need-'.length) || null : issueKey;
+    const { records, error, people } = await loadRecords(project);
+    if (error) return { status: 'OK', relevant: true, kind: isExchange ? 'exchange' : 'need', issueKey, message: error.message };
+    const analysis = needKey && records.some((r) => r.key === needKey) ? analyze(records, { today: today(), needKeys: [needKey] }) : null;
+    const plan = analysis?.plans?.[0] || null;
+    const sample = labels.includes('mesh-sample') || records.some((r) => r.key === needKey && r.sample);
+
+    let steps = [];
+    let option = null;
+    let whyNotMatch = null;
+    let alternatives = [];
+    if (isExchange) {
+      // The whole chain: every exchange task of the same need and chain, in step order.
+      const chainLabel = labels.find((l) => l.startsWith('mesh-chain-'));
+      const chain = await searchIssues(requestJira, `project = ${project} AND labels = "mesh-exchange"${needKey ? ` AND labels = "mesh-need-${needKey}"` : ''}${chainLabel ? ` AND labels = "${chainLabel}"` : ''} ORDER BY key ASC`, ['summary', 'status', 'labels', 'assignee']);
+      const tasks = chain.ok ? chain.issues : [{ key: issueKey, fields: issue.body.fields }];
+      steps = tasks
+        .map((t) => ({ t, p: parseStepSummary(t.fields.summary) }))
+        .filter((x) => x.p)
+        .sort((a, b) => a.p.order - b.p.order)
+        .map(({ t, p }) => ({ order: p.order, item: p.item, quantity: p.quantity, from: p.from, to: p.to, taskKey: t.key, status: t.fields.status?.name || null, current: t.key === issueKey }));
+      const wanted = offerKeysFromChainLabel(labels).join(',');
+      option = plan ? [plan.recommended, ...plan.alternatives].filter(Boolean).find((o) => o.offerKeys === wanted) || null : null;
+      if (!option) whyNotMatch = 'This chain is no longer an eligible match in the current data (an offer may have been closed, recalled or expired). The tasks above are unchanged.';
+    } else if (plan?.recommended) {
+      option = plan.recommended;
+      const created = await searchIssues(requestJira, `project = ${project} AND labels = "mesh-exchange" AND labels = "mesh-need-${issueKey}" ORDER BY key ASC`, ['summary', 'status']);
+      const existing = new Map((created.ok ? created.issues : []).map((t) => [parseStepSummary(t.fields.summary)?.order, t]));
+      alternatives = plan.alternatives.map((o) => ({ chain: chainNames(o.steps.map((s) => ({ from: s.fromName, to: s.toName }))), why: o.why }));
+      steps = option.steps.map((s) => ({ order: s.order, item: s.item, quantity: s.quantity, from: s.fromName, to: s.toName, taskKey: existing.get(s.order)?.key || null, status: existing.get(s.order)?.fields.status?.name || null }));
+    }
+
+    // Approver and Team (Teamwork Graph, read-only). 'unavailable' lets the panel say so instead of "No team mapped".
+    let approver = null;
+    let graph = 'off';
+    // Exchange task: the hospital SENDING in this step. Need: every sending hospital of the recommended chain.
+    const sending = isExchange ? steps.find((x) => x.current)?.from : null;
+    const hospitals = isExchange ? (sending ? [slugForName(sending)] : []) : [...new Set((option?.steps || []).map((s) => s.from))];
+    if (hospitals.length > 0 && requestTwg) {
+      const found = await approversFor(hospitals, people, context);
+      graph = found.graph;
+      const hit = hospitals.map((h) => found.byHospital[h]).find(Boolean);
+      if (hit) approver = { name: hit.members[0].name, team: hit.team };
+    }
+    const assignee = issue.body.fields.assignee?.displayName || null;
+
+    let timeline = [];
+    if (isExchange) {
+      const comments = await listComments(requestJira, issueKey);
+      timeline = buildTimeline({ created: issue.body.fields.created, histories: issue.body.changelog?.histories || [], comments: comments.ok ? comments.body?.comments || [] : [] });
+    }
+    return {
+      status: 'OK',
+      relevant: true,
+      kind: isExchange ? 'exchange' : 'need',
+      issueKey,
+      sampleData: sample,
+      needKey,
+      chain: chainNames(steps),
+      steps,
+      why: option?.why || null,
+      whyNotMatch,
+      whyNot: (analysis?.rejected || []).filter((r) => r.needKey === needKey).slice(0, 5).map((r) => r.why),
+      alternatives,
+      noMatch: !isExchange && !plan?.recommended,
+      approver,
+      assignee,
+      graph,
+      timeline
+    };
+  }
+
+  return { whatIf, getNetwork, getSetup, setProject, getDashboard, runNudgeNow, getIssuePanel, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, updateExchangeStatus, loadSampleNetwork };
 }

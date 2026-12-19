@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
 import Stage, { iconFor } from './Stage.jsx';
+import Setup from './Setup.jsx';
 
 // ---- Theme: "light" = Clinical Glass (default), "dark" = Command Center. Saved per viewer. ----
 // localStorage can throw inside a sandboxed iframe, so every access is wrapped and an in-memory copy is the fallback.
 const THEME_KEY = 'medimesh-theme';
 let memoryTheme = null;
-const readTheme = () => {
+export const readTheme = () => {
   try { const v = window.localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') return v; } catch (e) { /* storage blocked */ }
   return memoryTheme || 'light';
 };
@@ -36,6 +37,9 @@ function Chip({ code }) {
 export default function App() {
   const [net, setNet] = useState(null);
   const [netErr, setNetErr] = useState(null);
+  const [setupMsg, setSetupMsg] = useState(null); // friendly guidance when the project is missing (never an error)
+  const [showSetup, setShowSetup] = useState(false);
+  const [setupTick, setSetupTick] = useState(0); // bumped to make the Get started panel re-read its live status
   const [all, setAll] = useState(null);
   const [needKey, setNeedKey] = useState(null);
   const [result, setResult] = useState(null);
@@ -90,8 +94,11 @@ export default function App() {
 
   const loadAll = async () => {
     setNetErr(null);
+    setSetupTick((t) => t + 1);
     try {
       const [n, a] = await Promise.all([invoke('get-network', {}), invoke('find-relay', {})]);
+      if (n.status === 'NEEDS_SETUP') { setNet(null); setSetupMsg(n.message); setAll(null); return; }
+      setSetupMsg(null);
       if (n.status !== 'OK') setNetErr(n.message || 'Could not read the network.'); else setNet(n);
       if (a.status === 'OK') setAll(a);
     } catch (e) { setNetErr(String(e?.message || e)); }
@@ -227,10 +234,13 @@ export default function App() {
             <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Clinical Glass</button>
             <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Command Center</button>
           </div>
+          <button className="btn ghost" onClick={() => setShowSetup((v) => !v)} aria-expanded={showSetup}>Get started</button>
           <button className="btn ghost" onClick={loadAll}>Reload</button>
           {tour ? <button className="btn danger" onClick={stopTour}>Stop tour</button> : <button className="btn primary" disabled={!net || needs.length === 0} onClick={startTour}>▶ Judge Tour</button>}
         </div>
       </header>
+
+      <Setup refreshKey={setupTick} forceOpen={showSetup} onClose={() => setShowSetup(false)} onChanged={() => { resetAll(); setNeedKey(null); setNet(null); loadAll(); }} />
 
       <section className="impact" aria-label="Live impact from current data">
         {[['Open needs', impact?.openNeeds, 'need'], ['Open offers', impact?.openOffers, 'offer'], ['Needs with a match', impact?.matchedNeeds, 'path'], ['Unsafe offers excluded', impact?.excludedUnsafe, 'bad']].map(([label, v, c]) => (
@@ -244,8 +254,9 @@ export default function App() {
         <aside className="glass col-left" aria-label="Open needs">
           <h2>Open needs</h2>
           {netErr && <div className="msg err" role="alert">Could not load: {netErr} <button className="btn ghost" onClick={loadAll}>Retry</button></div>}
-          {!net && !netErr && <Skeleton lines={4} />}
-          {net && needs.length === 0 && <div className="msg">No open needs in project MESH. Ask the MediMesh Coordinator agent to "load the sample network".</div>}
+          {setupMsg && <div className="msg" role="status">{setupMsg}</div>}
+          {!net && !netErr && !setupMsg && <Skeleton lines={4} />}
+          {net && needs.length === 0 && <div className="msg">No open needs in project {net.project} yet. Use “Get started” above to load the sample network.</div>}
           {needs.map((n) => {
             const chip = chipFor(n.key);
             return (
@@ -314,7 +325,9 @@ export default function App() {
           {/* Teamwork Graph badge: shown as live ONLY when real graph data came back; otherwise a neutral chip. */}
           {result?.suggestedApprovers && (result.suggestedApprovers.source
             ? <div className="twg"><span className="chip chip-live">Teamwork Graph (live)</span> suggested approvers; a human still decides</div>
-            : <div className="twg"><span className="chip">No team mapped</span></div>)}
+            : result.suggestedApprovers.status === 'unavailable'
+              ? <div className="twg" role="status"><span className="chip chip-warn">Teamwork Graph temporarily unavailable</span> <button className="btn ghost sm" disabled={busy} onClick={() => findRelay()}>Retry</button></div>
+              : <div className="twg"><span className="chip">No team mapped</span></div>)}
 
           {opts.map((o, i) => (
             <div key={o.offerKeys} role="button" tabIndex="0" aria-pressed={i === sel} className={`opt card3d ${i === sel ? 'sel' : ''} ${sim && (sim.phase === 'rerouted' || sim.phase === 'lost') ? 'dim' : ''}`} onClick={() => choose(i)} onKeyDown={(e) => e.key === 'Enter' && choose(i)} onPointerMove={tilt} onPointerLeave={untilt}>
@@ -386,7 +399,7 @@ export default function App() {
             {!approval && (
               <>
                 <h2>Confirm exchange request</h2>
-                <p>MediMesh will create {current.steps.length} linked Jira approval task{current.steps.length > 1 ? 's' : ''} in project MESH. <b>Nothing is moved.</b> A coordinator at each hospital must approve every step.</p>
+                <p>MediMesh will create {current.steps.length} linked Jira approval task{current.steps.length > 1 ? 's' : ''} in project {net?.project || 'MESH'}. <b>Nothing is moved.</b> A coordinator at each hospital must approve every step.</p>
                 {current.steps.map((s) => <div className="sheet-step" key={s.order}><span className="num">{s.order}</span><span>{iconFor(s.item)} <b>{s.item} x{s.quantity}</b><br /><small>{s.fromName} → {s.toName} · {s.distanceKm ?? '–'} km</small>{s.approver && <><span className="appr">Approver: {s.approver.name}, Team {s.approver.team}</span><small>The task will be assigned to them.</small></>}</span></div>)}
                 <div className="sheet-actions">
                   <button className="btn ghost" autoFocus onClick={() => setSheet(null)}>{sheet.preview ? 'Close preview' : 'Cancel'}</button>

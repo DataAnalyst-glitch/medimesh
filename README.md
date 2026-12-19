@@ -4,6 +4,14 @@ Atlassian Forge app (Codegeist 2026, Healthcare). Hospitals list idle equipment/
 
 All data in this repo is fictional SAMPLE DATA. No patient data.
 
+## Quick start (about 30 seconds)
+1. **Install**: install MediMesh on your Jira site. Install link: **[PLACEHOLDER: add the Forge distribution/install link here]**. It asks for the same Jira read/write and Teamwork Graph read scopes as before; nothing new.
+2. **Load sample**: Jira > Apps > **MediMesh Network** > **Get started**. Step 1 picks the project (default MESH; you can use any project you can browse, MediMesh never creates projects). Step 2, **Load sample network**, creates fictional SAMPLE DATA.
+3. **Find relay**: click the need "Portable ventilator x1" and press **Find relay**. Then try the Rovo agent "MediMesh Coordinator" (step 4 in Get started).
+
+Also new: the **MediMesh relay** issue panel on need and exchange tasks (Apps icon under the issue title), the **MediMesh Network** dashboard gadget, and a daily "stuck nudge" comment (one per stuck task per stuck period; it never changes a status; "Run it once now" in Get started). Optional: name an Atlassian Team after a hospital (for example "Kukatpally") to see suggested approvers.
+
+
 - Jira page **MediMesh Network** (Apps menu): graph of the network, relay drawing, Approve, status timeline. Source in `static/ui` (build with `npm run build` there).
 - The page has two themes: **Clinical Glass** (light, default) and **Command Center** (dark), switched in the header and remembered per viewer.
 - `src/lib/fhir-adapter.js`: FHIR-ready (unit-tested), not connected to any server.

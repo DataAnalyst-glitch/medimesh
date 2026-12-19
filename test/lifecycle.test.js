@@ -13,18 +13,15 @@ const commentWrites = (jira) => jira.calls.filter((c) => c.method === 'POST' && 
 const allWrites = (jira) => jira.calls.filter((c) => c.method === 'POST' && c.path !== '/rest/api/3/search/jql');
 
 // ---------- Trigger filter ----------
-test('manifest filter expression selects project MESH only, with ignoreSelf (evaluated as written in manifest.yml)', () => {
+test('manifest trigger filter only ignores self-generated events; the project comes from the event', () => {
   const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
-  const expression = /expression: "(.+)"/.exec(manifest)[1];
   assert.match(manifest, /ignoreSelf: true/);
   assert.match(manifest, /avi:jira:created:issue/);
-  // The expression is plain JavaScript (optional chaining included), so the test can run it directly.
-  const filter = new Function('event', `return ${expression};`);
+  assert.ok(!/expression:/.test(manifest), 'no hard-coded project in the manifest');
   const ev = (project) => ({ issue: { fields: { project: { key: project } } } });
-  assert.equal(filter(ev('MESH')), true);
-  assert.equal(filter(ev('OTHER')), false);
-  assert.ok(!filter({ issue: { fields: {} } }), 'missing fields never match');
-  for (const p of ['MESH', 'OTHER']) assert.equal(isMeshEvent(ev(p)), filter(ev(p)));
+  assert.equal(isMeshEvent(ev('MESH')), true);
+  assert.equal(isMeshEvent(ev('OTHER')), true, 'any project is handled; the need label decides');
+  assert.equal(isMeshEvent({ issue: { fields: {} } }), false);
 });
 
 // ---------- Trigger handler ----------
@@ -55,10 +52,14 @@ test('trigger is idempotent: a second event for the same need writes nothing', a
 test('trigger ignores self-generated events, non-need issues and other projects', async () => {
   const jira = fakeJira(sampleAsJira());
   assert.equal((await handleNeedCreated(needEvent('MESH-1', { selfGenerated: true }), jira.request, NOW)).status, 'SKIPPED');
-  const other = { issue: { key: 'OPS-1', fields: { project: { key: 'OPS' } } } };
-  assert.equal((await handleNeedCreated(other, jira.request, NOW)).status, 'SKIPPED');
   assert.equal((await handleNeedCreated({}, jira.request, NOW)).status, 'SKIPPED');
   assert.equal(jira.calls.length, 0, 'no Jira call is made for ignored events');
+  // An unrelated issue in ANY other project is read once and then skipped: no comment, no write.
+  const other = fakeJira([jiraIssue('OPS-1', 'Fix printer', ['ops'])], { projects: [{ key: 'OPS', name: 'Ops' }] });
+  const opsEvent = { issue: { key: 'OPS-1', fields: { project: { key: 'OPS' } } } };
+  assert.equal((await handleNeedCreated(opsEvent, other.request, NOW)).status, 'SKIPPED');
+  assert.equal(allWrites(other).length, 0);
+  jira.calls.length = 0;
   // An offer, and an approval task created by MediMesh itself, are read once and then ignored.
   assert.equal((await handleNeedCreated(needEvent('MESH-2'), jira.request, NOW)).reason, 'not a MESH need');
   const made = await createActions(jira.request, NOW).createExchangeRequest({ needKey: 'MESH-1', offerKeys: 'MESH-2,MESH-4' });

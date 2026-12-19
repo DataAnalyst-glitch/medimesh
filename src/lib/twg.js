@@ -13,10 +13,10 @@ export const TWG_LIVE_LABEL = 'Teamwork Graph (live)';
 
 // Every TWG query needs an operation name shaped `company_operation`; ours start with `medimesh_`.
 export const USER_TEAMS_QUERY = `
-  query medimesh_userTeams($userId: ID!) {
-    atlassianUserInTeams(userId: $userId, first: 25) {
+  query medimesh_userTeams($userId: ID!, $after: String) {
+    atlassianUserInTeams(userId: $userId, first: 25, after: $after) {
       edges { node { __typename ... on AtlassianTeam { id displayName } } }
-      pageInfo { hasNextPage }
+      pageInfo { hasNextPage endCursor }
     }
   }
 `;
@@ -39,9 +39,39 @@ const nodesOf = (data, root) => (Array.isArray(data?.[root]?.edges) ? data[root]
 // One short log line per failure (no user data), so a Preview-API problem can be diagnosed with `forge logs`.
 const logTwg = (what) => console.warn(`MediMesh Teamwork Graph unavailable: ${what}`);
 
-// Runs ONE query. Returns { ok:true, nodes } or { ok:false }. Never throws, never returns sample data.
+// Retry policy: ONE automatic retry after a short pause, because Preview APIs fail transiently.
+export const RETRY_DELAY_MS = 400;
+// Safety cap for paging: 8 pages of 25 = 200 teams per person.
+export const MAX_PAGES = 8;
+const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Runs ONE query, retrying once on failure. Returns { ok:true, nodes, pageInfo } or { ok:false }.
+// `sleep` is injectable so tests do not really wait.
+export async function runTwgQuery(requestTwg, query, variables, root, sleep = realSleep) {
+  const first = await runTwgQueryOnce(requestTwg, query, variables, root);
+  if (first.ok) return first;
+  await sleep(RETRY_DELAY_MS);
+  return runTwgQueryOnce(requestTwg, query, variables, root);
+}
+
+// Follows pageInfo.endCursor until there are no more pages (or MAX_PAGES). A failed page fails the whole lookup,
+// so a half-read team list is never mistaken for "no team mapped".
+export async function runTwgPaged(requestTwg, query, variables, root, sleep = realSleep) {
+  const nodes = [];
+  let after = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const r = await runTwgQuery(requestTwg, query, { ...variables, after }, root, sleep);
+    if (!r.ok) return { ok: false };
+    nodes.push(...r.nodes);
+    if (!r.pageInfo?.hasNextPage || !r.pageInfo?.endCursor) break;
+    after = r.pageInfo.endCursor;
+  }
+  return { ok: true, nodes };
+}
+
+// One attempt. Never throws, never returns sample data.
 // HTTP 200 with a GraphQL `errors` array counts as a failure (Preview behaviour).
-export async function runTwgQuery(requestTwg, query, variables, root) {
+async function runTwgQueryOnce(requestTwg, query, variables, root) {
   try {
     const res = await requestTwg(query, variables);
     if (!res || !res.ok) {
@@ -56,7 +86,7 @@ export async function runTwgQuery(requestTwg, query, variables, root) {
     const nodes = nodesOf(body?.data, root);
     // Diagnostic line: shape only (HTTP status, field names, node count and types). No names, ids or emails.
     console.log(`MediMesh TWG ${root}: HTTP ${res.status}, data keys [${Object.keys(body?.data || {})}], ${nodes.length} node(s) [${[...new Set(nodes.map((n) => n.__typename))]}]`);
-    return { ok: true, nodes };
+    return { ok: true, nodes, pageInfo: body?.data?.[root]?.pageInfo || null };
   } catch (e) {
     logTwg(`exception: ${String(e?.message).slice(0, 200)}`);
     return { ok: false };

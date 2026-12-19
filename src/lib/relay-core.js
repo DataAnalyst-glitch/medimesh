@@ -19,7 +19,8 @@
 // ============================================================
 import { distanceKm, hospitalName } from './hospitals.js';
 
-export const NEED_KEY = /^MESH-\d+$/i;
+// Any Jira issue key (the data project is configurable, default MESH).
+export const NEED_KEY = /^[A-Z][A-Z0-9_]{1,9}-\d+$/i;
 
 export const MAX_HOSPITALS = 3;
 const NO_EXPIRY = '9999-12-31';
