@@ -15,7 +15,7 @@ export const iconFor = (item = '') => {
   return '📦';
 };
 
-const cardHeight = (h) => 54 + h.resources.length * 30 + 16;
+const cardHeight = (h) => 64 + h.resources.length * 30 + 16;
 
 // lat/lng -> SVG box (north up), then nudged apart so cards never overlap.
 export function layout(hospitals) {
@@ -51,7 +51,9 @@ export function layout(hospitals) {
   return Object.fromEntries(nodes.map((n) => [n.slug, { x: n.x, y: n.y }]));
 }
 
-const COLORS = { offer: '#34e6a0', need: '#ffb648', critical: '#ff5d73', excluded: '#8190a5', path: '#5cc8ff' };
+// Status colours are CSS variables (see styles.css) so both themes stay AA-readable.
+const FILL = { offer: 'var(--offer-fill)', need: 'var(--need-fill)', critical: 'var(--crit-fill)', excluded: 'var(--ex-fill)' };
+const TEXT = { offer: 'var(--offer)', need: 'var(--need)', critical: 'var(--crit)', excluded: 'var(--ex)' };
 
 function statusOf(h) {
   const needs = h.resources.filter((r) => r.type === 'need');
@@ -94,28 +96,30 @@ export default function Stage({ hospitals, view, withdrawn, activeSlug, needHosp
     camera = `translate(${tx}px,${ty}px) scale(${sc})`;
   }
 
-  const hits = (cx, cy, pw) => hospitals.some((h) => {
+  // Rectangles every hop label must keep clear of: each hospital's icon, name and pills (with a margin).
+  const nameW = (h) => h.name.length * 9.8;
+  const pillW = (r) => `${r.type === 'offer' ? 'OFFER' : 'NEED'} ${r.item} x${r.quantity}${r.type === 'offer' && !r.eligible ? ` · ${r.ineligibleReason}` : ''}`.length * 8.2 + 26;
+  const blocks = hospitals.map((h) => {
     const p = pos[h.slug];
-    return Math.abs(cx - p.x) < pw / 2 + 120 && cy + 20 > p.y - 90 && cy - 20 < p.y + Math.min(cardHeight(h), 90);
+    const w = Math.max(nameW(h), 90, ...h.resources.map(pillW)) / 2 + 14;
+    return { x0: p.x - w, x1: p.x + w, y0: p.y - 78, y1: p.y + 52 + h.resources.length * 30 + 8 };
   });
+  const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const placed = [];
 
   return (
     <svg ref={svgRef} className="stage-svg" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Hospital network graph">
       <defs>
-        {Object.entries(COLORS).map(([k, c]) => (
-          <radialGradient key={k} id={`orb-${k}`} cx="35%" cy="30%" r="75%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity=".85" />
-            <stop offset="28%" stopColor={c} stopOpacity=".75" />
-            <stop offset="100%" stopColor={c} stopOpacity=".12" />
-          </radialGradient>
-        ))}
+        <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff" style={{ stopOpacity: 'var(--gloss-a)' }} />
+          <stop offset="55%" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
         <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0L10 5L0 10z" fill={COLORS.path} />
+          <path d="M0 0L10 5L0 10z" style={{ fill: 'var(--path-fill)' }} />
         </marker>
         <marker id="arrow-bad" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0L10 5L0 10z" fill={COLORS.critical} />
+          <path d="M0 0L10 5L0 10z" style={{ fill: 'var(--crit-fill)' }} />
         </marker>
-        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
       </defs>
 
       <g className="camera" style={{ transform: camera }}>
@@ -128,15 +132,18 @@ export default function Stage({ hospitals, view, withdrawn, activeSlug, needHosp
           const a = pos[s.from], b = pos[s.to];
           if (!a || !b) return null;
           const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-          const x1 = a.x + (dx / len) * 44, y1 = a.y + (dy / len) * 44, x2 = b.x - (dx / len) * 52, y2 = b.y - (dy / len) * 52;
+          const x1 = a.x + (dx / len) * 52, y1 = a.y + (dy / len) * 52, x2 = b.x - (dx / len) * 60, y2 = b.y - (dy / len) * 60;
           const text = `${s.order}. ${s.item} x${s.quantity}`;
           const pw = text.length * 10.5 + 56;
-          const ts = Array.from({ length: 15 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.05);
           const nx = -dy / len, ny = dx / len;
-          const spots = ts.flatMap((f) => [0, 80, -80, 140, -140].map((o) => [f, o]));
-          const ok = (f, o) => { const cx = x1 + (x2 - x1) * f + nx * o, cy = y1 + (y2 - y1) * f + ny * o; return cx > 150 && cx < W - 150 && cy > 30 && cy < H - 30 && !hits(cx, cy, pw); };
+          // Try many positions along and beside the edge; take the first whose pill touches no hospital block or earlier label.
+          const spots = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.2, 0.8].flatMap((f) => [0, 70, -70, 130, -130, 190, -190, 250, -250].map((o) => [f, o]));
+          const rectAt = (f, o) => { const cx = x1 + (x2 - x1) * f + nx * o, cy = y1 + (y2 - y1) * f + ny * o; return { cx, cy, x0: cx - pw / 2 - 14, x1: cx + pw / 2 + 14, y0: cy - 34, y1: cy + 34 }; };
+          const ok = (f, o) => { const r = rectAt(f, o); return r.x0 > 20 && r.x1 < W - 20 && r.y0 > 10 && r.y1 < H - 10 && !blocks.some((blk) => overlaps(r, blk)) && !placed.some((q) => overlaps(r, q)); };
           const [t, off] = spots.find(([f, o]) => ok(f, o)) || [0.5, 0];
-          const mx = x1 + (x2 - x1) * t + nx * off, my = y1 + (y2 - y1) * t + ny * off;
+          const chosen = rectAt(t, off);
+          placed.push(chosen);
+          const mx = chosen.cx, my = chosen.cy;
           const bad = view.mode === 'broken';
           const d = `M${x1} ${y1} L${x2} ${y2}`;
           return (
@@ -171,25 +178,38 @@ export default function Stage({ hospitals, view, withdrawn, activeSlug, needHosp
             <g key={h.slug} className={`node ${lit.has(h.slug) ? 'lit' : ''} ${complete && pathSlugs.has(h.slug) ? 'pulse' : ''} ${isGone ? 'gone' : ''} ${active ? 'active' : ''}`}
                tabIndex="0" role="button" aria-label={`${h.name}: ${h.resources.map((r) => `${r.type} ${r.item} x${r.quantity}`).join(', ')}`}
                onClick={() => onPick(h.slug)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(h.slug))}>
-              <circle className="orb-halo" cx={p.x} cy={p.y} r="58" fill={COLORS[st]} />
-              <circle className="orb" cx={p.x} cy={p.y} r="40" fill={`url(#orb-${st})`} stroke={COLORS[st]} strokeWidth={lit.has(h.slug) ? 5 : 3} filter="url(#glow)" />
-              <ellipse cx={p.x - 12} cy={p.y - 16} rx="13" ry="7" fill="#fff" opacity=".35" />
-              {needHospital === h.slug && <circle className="ring-need" cx={p.x} cy={p.y} r="52" fill="none" stroke={COLORS.critical} strokeWidth="3" strokeDasharray="6 8" />}
-              <text x={p.x} y={p.y - 62} textAnchor="middle" className="node-name">{h.name}</text>
+              <rect className="halo" x={p.x - 56} y={p.y - 56} width="112" height="112" rx="34" style={{ fill: FILL[st] }} />
+              <g transform={`translate(${p.x} ${p.y})`}>
+                <rect className="tile" x="-44" y="-44" width="88" height="88" rx="22" style={{ stroke: FILL[st] }} strokeWidth={lit.has(h.slug) ? 5 : 3} />
+                <rect x="-44" y="-44" width="88" height="88" rx="22" fill="url(#gloss)" pointerEvents="none" />
+                {/* Hospital building: body, windows, door and a status-coloured cross on the roof. */}
+                <rect className="bldg-body" x="-18" y="-12" width="36" height="36" rx="4" />
+                {[-12, -3, 6].flatMap((x) => [-4, 6].map((y) => <rect key={`${x}${y}`} className="bldg-win" x={x} y={y} width="6" height="6" rx="1.2" />))}
+                <rect className="bldg-door" x="-4" y="14" width="8" height="10" rx="1.5" />
+                <circle cx="0" cy="-24" r="10" style={{ fill: FILL[st] }} />
+                <path d="M0 -29v10M-5 -24h10" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+                {/* Status badge: ! need, check offer, dash excluded. */}
+                <circle cx="33" cy="-33" r="13" style={{ fill: FILL[st] }} stroke="#fff" strokeWidth="2.5" />
+                {st === 'offer' && <path d="M27 -33l4 4 8 -9" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+                {(st === 'need' || st === 'critical') && <path d="M33 -40v8M33 -26v.5" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" />}
+                {st === 'excluded' && <path d="M27 -33h12" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" />}
+              </g>
+              {needHospital === h.slug && <rect className="ring-need" x={p.x - 54} y={p.y - 54} width="108" height="108" rx="30" fill="none" style={{ stroke: 'var(--crit-fill)' }} strokeWidth="3" strokeDasharray="6 8" />}
+              <text x={p.x} y={p.y - 56} textAnchor="middle" className="node-name">{h.name}</text>
               {h.resources.map((r, i) => {
                 const bad = r.type === 'offer' && !r.eligible;
-                const col = bad ? COLORS.excluded : r.type === 'offer' ? COLORS.offer : r.priority === 'Highest' ? COLORS.critical : COLORS.need;
+                const kind = bad ? 'excluded' : r.type === 'offer' ? 'offer' : r.priority === 'Highest' ? 'critical' : 'need';
                 const label = `${r.type === 'offer' ? 'OFFER' : 'NEED'} ${r.item} x${r.quantity}${bad ? ` · ${r.ineligibleReason}` : ''}`;
-                const pw = label.length * 8.6 + 26;
-                const y = p.y + 62 + i * 30;
+                const pw = label.length * 8.2 + 26;
+                const y = p.y + 72 + i * 30;
                 return (
                   <g key={r.key} opacity={bad ? 0.75 : 1}>
-                    <rect x={p.x - pw / 2} y={y - 18} width={pw} height="26" rx="13" className="res-pill" stroke={col} />
-                    <text x={p.x} y={y} textAnchor="middle" className="res-text" fill={col} textDecoration={bad ? 'line-through' : undefined}>{label}</text>
+                    <rect x={p.x - pw / 2} y={y - 18} width={pw} height="26" rx="13" className="res-pill" style={{ stroke: FILL[kind] }} />
+                    <text x={p.x} y={y} textAnchor="middle" className="res-text" style={{ fill: TEXT[kind] }} textDecoration={bad ? 'line-through' : undefined}>{label}</text>
                   </g>
                 );
               })}
-              {isGone && <text x={p.x} y={p.y + 6} textAnchor="middle" className="gone-tag">WITHDRAWN</text>}
+              {isGone && <g><rect x={p.x - 46} y={p.y - 10} width="92" height="22" rx="11" className="gone-bg" /><text x={p.x} y={p.y + 6} textAnchor="middle" className="gone-tag">WITHDRAWN</text></g>}
             </g>
           );
         })}

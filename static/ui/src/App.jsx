@@ -2,6 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke, router } from '@forge/bridge';
 import Stage, { iconFor } from './Stage.jsx';
 
+// ---- Theme: "light" = Clinical Glass (default), "dark" = Command Center. Saved per viewer. ----
+// localStorage can throw inside a sandboxed iframe, so every access is wrapped and an in-memory copy is the fallback.
+const THEME_KEY = 'medimesh-theme';
+let memoryTheme = null;
+const readTheme = () => {
+  try { const v = window.localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') return v; } catch (e) { /* storage blocked */ }
+  return memoryTheme || 'light';
+};
+const saveTheme = (t) => { memoryTheme = t; try { window.localStorage.setItem(THEME_KEY, t); } catch (e) { /* kept in memory only */ } };
+
 const EMPTY_VIEW = { steps: [], shown: 0, mode: 'normal' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const statusLabel = (t) => (t.done ? 'Done' : t.status && t.status !== 'To Do' ? 'In Progress' : 'To Do');
@@ -43,6 +53,9 @@ export default function App() {
   const [spot, setSpot] = useState(null);
   const [reduced, setReduced] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [theme, setThemeState] = useState(readTheme);
+  const setTheme = (t) => { setThemeState(t); saveTheme(t); };
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   const timers = useRef([]);
   const tourToken = useRef(0);
   const stageRef = useRef(null);
@@ -199,7 +212,7 @@ export default function App() {
   const withdrawnSlug = sim && sim.phase ? sim.slug : null;
 
   return (
-    <div className={`app ${reduced ? 'reduced' : ''}`}>
+    <div className={`app ${reduced ? 'reduced' : ''}`} data-theme={theme}>
       <div className="mesh-bg" aria-hidden="true" />
       <header className="top glass">
         <div>
@@ -210,6 +223,10 @@ export default function App() {
           {net?.sampleData && <span className="badge amber">SAMPLE DATA · fictional hospitals</span>}
           {net && <span className="badge green">{net.dataLabel}</span>}
           <span className="badge muted">FHIR-ready (unit-tested)</span>
+          <div className="theme-toggle" role="group" aria-label="Theme">
+            <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Clinical Glass</button>
+            <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Command Center</button>
+          </div>
           <button className="btn ghost" onClick={loadAll}>Reload</button>
           {tour ? <button className="btn danger" onClick={stopTour}>Stop tour</button> : <button className="btn primary" disabled={!net || needs.length === 0} onClick={startTour}>▶ Judge Tour</button>}
         </div>
@@ -254,6 +271,7 @@ export default function App() {
             </div>
           )}
           {complete && !sim && <div className="toast" role="status">Chain complete</div>}
+          <p className="pan-hint">Swipe sideways to pan the network.</p>
           <div className="stage-3d" ref={stageRef} onPointerMove={onStageMove}>
             {!net && !netErr && <div className="stage-skel"><Skeleton lines={5} /></div>}
             {net && net.hospitals.length === 0 && <div className="msg">Nothing to draw yet.</div>}
@@ -295,7 +313,7 @@ export default function App() {
 
           {/* Teamwork Graph badge: shown as live ONLY when real graph data came back; otherwise a neutral chip. */}
           {result?.suggestedApprovers && (result.suggestedApprovers.source
-            ? <div className="twg"><span className="chip chip-live">Teamwork Graph (live)</span> suggested approvers, a human still decides</div>
+            ? <div className="twg"><span className="chip chip-live">Teamwork Graph (live)</span> suggested approvers; a human still decides</div>
             : <div className="twg"><span className="chip">No team mapped</span></div>)}
 
           {opts.map((o, i) => (
@@ -309,7 +327,7 @@ export default function App() {
                 <span><b>{o.score.totalDistanceKm ?? '–'}</b> km</span>
                 <span><b>{o.score.expiryMarginDays ?? '–'}</b> days to expiry</span>
               </div>
-              {o.steps.map((s) => <div className="step" key={s.order}>{iconFor(s.item)} {s.order}. {s.fromName} → {s.toName}{s.approver && <small className="appr">Approver: {s.approver.name}, Team {s.approver.team}</small>}</div>)}
+              {o.steps.map((s) => <div className="step" key={s.order}>{iconFor(s.item)} {s.order}. {s.fromName} → {s.toName}{s.approver && <span className="appr">Approver: {s.approver.name} · Team {s.approver.team}</span>}</div>)}
               <p className={`why ${spot === 'why' && i === sel ? 'spot' : ''}`}><b>Why this path:</b> {o.why}{o.offerKeys === plan.recommended?.offerKeys ? ` Ranked first by ${plan.recommended.recommendedBecause}.` : ''}</p>
             </div>
           ))}
@@ -369,7 +387,7 @@ export default function App() {
               <>
                 <h2>Confirm exchange request</h2>
                 <p>MediMesh will create {current.steps.length} linked Jira approval task{current.steps.length > 1 ? 's' : ''} in project MESH. <b>Nothing is moved.</b> A coordinator at each hospital must approve every step.</p>
-                {current.steps.map((s) => <div className="sheet-step" key={s.order}><span className="num">{s.order}</span><span>{iconFor(s.item)} <b>{s.item} x{s.quantity}</b><br /><small>{s.fromName} → {s.toName} · {s.distanceKm ?? '–'} km</small>{s.approver && <small className="appr">Approver: {s.approver.name}, Team {s.approver.team}. The task will be assigned to them.</small>}</span></div>)}
+                {current.steps.map((s) => <div className="sheet-step" key={s.order}><span className="num">{s.order}</span><span>{iconFor(s.item)} <b>{s.item} x{s.quantity}</b><br /><small>{s.fromName} → {s.toName} · {s.distanceKm ?? '–'} km</small>{s.approver && <><span className="appr">Approver: {s.approver.name}, Team {s.approver.team}</span><small>The task will be assigned to them.</small></>}</span></div>)}
                 <div className="sheet-actions">
                   <button className="btn ghost" autoFocus onClick={() => setSheet(null)}>{sheet.preview ? 'Close preview' : 'Cancel'}</button>
                   <button className="btn approve" disabled={sheet.preview || busy} onClick={confirmApprove}>{sheet.preview ? 'Confirm (disabled in preview)' : busy ? 'Creating…' : 'Confirm and create approval tasks'}</button>

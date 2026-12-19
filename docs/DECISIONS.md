@@ -63,3 +63,9 @@ Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and
 - **Use**: suggestions appear in the find-matches result (`suggestedApprovers`, per-step `approver`), on UI result cards, and in the Approve sheet. `create-exchange-request` looks approvers up again and assigns each task to the first member of the SENDING hospital's team, only if resolved; if Jira refuses the assignee the task is created unassigned. The agent must name the assignments before asking for confirmation.
 - **Preview caveat and fallback**: Preview APIs can return HTTP 200 with errors or empty lists. Every such case, and any exception, becomes "No team mapped"; the main flow never breaks. The "Teamwork Graph (live)" label is only set when a team and members actually came back.
 - **Not verified live** at the time of writing: the graph calls themselves (Phase 2 is not deployed); they are unit-tested with a mocked graph.
+
+## UI redesign (visual only, no logic or manifest change)
+- Default theme "Clinical Glass" (light: aurora background, frosted white panels, teal accent, status colours chosen for AA contrast on their surfaces). The previous dark look is kept as "Command Center", chosen with the header toggle and remembered per viewer in `localStorage` (wrapped in try/catch, in-memory fallback when storage is blocked in the Forge iframe).
+- The round orbs were replaced by SVG hospital-building icons on glass tiles with a status ring and badge (need, offer, excluded). Hop labels are now placed so they avoid every hospital's icon, name and pills and each other.
+- Teamwork Graph badge, approver chips and the "No team mapped" chip, the read-only Judge Tour, the SIMULATION banner and the human Approve gate are unchanged in behaviour.
+- At phone width the network scrolls sideways instead of shrinking the text to an unreadable size.

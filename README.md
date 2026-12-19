@@ -5,6 +5,7 @@ Atlassian Forge app (Codegeist 2026, Healthcare). Hospitals list idle equipment/
 All data in this repo is fictional SAMPLE DATA. No patient data.
 
 - Jira page **MediMesh Network** (Apps menu): graph of the network, relay drawing, Approve, status timeline. Source in `static/ui` (build with `npm run build` there).
+- The page has two themes: **Clinical Glass** (light, default) and **Command Center** (dark), switched in the header and remembered per viewer.
 - `src/lib/fhir-adapter.js`: FHIR-ready (unit-tested), not connected to any server.
 - `npm test` runs the unit tests.
 - `forge lint`, `forge deploy -e development`, `forge install`.
