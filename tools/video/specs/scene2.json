@@ -1,0 +1,92 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 1.0,
+ "leadOut": 0.6,
+ "beats": [
+  {
+   "id": "2a",
+   "steps": [
+    {
+     "box": [
+      388,
+      150,
+      338,
+      76
+     ],
+     "label": "The MediMesh app",
+     "hold": 1.6,
+     "at": [
+      560,
+      185
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2b",
+   "steps": [
+    {
+     "box": [
+      735,
+      350,
+      672,
+      515
+     ],
+     "label": "Every hospital is a node",
+     "hold": 1.8,
+     "at": [
+      1070,
+      610
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2c",
+   "steps": [
+    {
+     "box": [
+      771,
+      170,
+      222,
+      36
+     ],
+     "label": "Sample data, fictional hospitals",
+     "hold": 2.0,
+     "at": [
+      880,
+      188
+     ]
+    },
+    {
+     "box": [
+      998,
+      170,
+      80,
+      36
+     ],
+     "label": "Live from Jira",
+     "hold": 1.6,
+     "at": [
+      1037,
+      188
+     ]
+    },
+    {
+     "box": [
+      1072,
+      170,
+      178,
+      36
+     ],
+     "label": "FHIR-ready: unit-tested only",
+     "hold": 1.6,
+     "at": [
+      1165,
+      188
+     ]
+    }
+   ]
+  }
+ ]
+}

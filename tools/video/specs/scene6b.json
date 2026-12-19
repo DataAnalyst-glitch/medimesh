@@ -1,0 +1,93 @@
+{
+ "tabId": 1079182529,
+ "continue": true,
+ "startJs": "window.__mm.clear(); window.__mm.mark('cut:e')",
+ "leadIn": 0.8,
+ "leadOut": 0.8,
+ "beats": [
+  {
+   "id": "6c",
+   "steps": [
+    {
+     "scroll": [
+      1690,
+      500,
+      "up",
+      15
+     ],
+     "hold": 0.7
+    },
+    {
+     "box": [
+      1516,
+      312,
+      362,
+      215
+     ],
+     "label": "1 Recommended option",
+     "hold": 0.9,
+     "at": [
+      1700,
+      420
+     ]
+    },
+    {
+     "box": [
+      1516,
+      542,
+      362,
+      226
+     ],
+     "label": "2 Relay alternative",
+     "hold": 0.9,
+     "at": [
+      1700,
+      650
+     ]
+    },
+    {
+     "scroll": [
+      1690,
+      500,
+      "down",
+      15
+     ],
+     "hold": 0.7
+    },
+    {
+     "box": [
+      1516,
+      211,
+      362,
+      110
+     ],
+     "label": "3 Recalled offer: excluded",
+     "hold": 0.9,
+     "at": [
+      1700,
+      265
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6d",
+   "steps": [
+    {
+     "box": [
+      1516,
+      470,
+      362,
+      93
+     ],
+     "label": "It asks before any write",
+     "hold": 2.5,
+     "at": [
+      1700,
+      520
+     ]
+    }
+   ]
+  }
+ ]
+}

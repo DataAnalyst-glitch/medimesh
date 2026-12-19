@@ -1,0 +1,286 @@
+{
+  "voice": "en-US-AndrewNeural",
+  "rate": "-4%",
+  "scenes": [
+    {
+      "id": 1,
+      "name": "Hook",
+      "site": "cards+prod",
+      "budget": 30,
+      "beats": [
+        {
+          "id": "1a",
+          "say": "An ICU suddenly needs a portable ventilator. A patient is waiting, and minutes matter.",
+          "action": "Card: ICU, patient waiting."
+        },
+        {
+          "id": "1b",
+          "say": "A hospital nearby has one sitting idle, but nobody knows. So it comes down to phone calls and group chats.",
+          "action": "Card: phone calls and group chats."
+        },
+        {
+          "id": "1c",
+          "say": "And that idle ventilator may be recalled, or expired. Using it would be dangerous.",
+          "action": "Card: recalled or expired is dangerous."
+        },
+        {
+          "id": "1d",
+          "say": "In our sample story, Kukatpally needs a ventilator, and Gachibowli has one to offer.",
+          "action": "Real graph page (production): highlight the Kukatpally need and the Gachibowli offer."
+        },
+        {
+          "id": "1e",
+          "say": "The right equipment may be one hospital away.",
+          "action": "Title card: MediMesh."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "MediMesh",
+      "site": "prod",
+      "budget": 20,
+      "beats": [
+        {
+          "id": "2a",
+          "say": "This is MediMesh, a Jira app built with Forge, a Rovo agent, and Teamwork Graph.",
+          "action": "Highlight the app title."
+        },
+        {
+          "id": "2b",
+          "say": "Every hospital is a node. Needs and offers are ordinary Jira issues.",
+          "action": "Highlight the network map."
+        },
+        {
+          "id": "2c",
+          "say": "These chips say what you are looking at: sample data from fictional hospitals, live from Jira, and FHIR-ready, which is unit-tested only.",
+          "action": "Highlight the three chips."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Get started",
+      "site": "prod",
+      "budget": 20,
+      "beats": [
+        {
+          "id": "3a",
+          "say": "To start, open Get started.",
+          "action": "Click Get started."
+        },
+        {
+          "id": "3b",
+          "say": "Pick the Jira project that holds your data. MESH is the default.",
+          "action": "Highlight step 1."
+        },
+        {
+          "id": "3c",
+          "say": "One click loads a fictional sample network.",
+          "action": "Highlight step 2 (hover only, nothing is written on production)."
+        },
+        {
+          "id": "3d",
+          "say": "Optionally, map hospitals to Teams.",
+          "action": "Highlight step 3."
+        },
+        {
+          "id": "3e",
+          "say": "Then try the Rovo agent.",
+          "action": "Highlight step 4."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Judge Tour",
+      "site": "prod",
+      "budget": 50,
+      "beats": [
+        {
+          "id": "4a",
+          "say": "Now the Judge Tour. One click replays the whole story. It is read-only: nothing is written.",
+          "action": "Highlight and click Judge Tour."
+        },
+        {
+          "id": "4b",
+          "say": "Kukatpally needs a ventilator now.",
+          "action": "Tour stage 1.",
+          "stage": 1
+        },
+        {
+          "id": "4c",
+          "say": "One live read of Jira recommends a direct transfer.",
+          "action": "Tour stage 2.",
+          "stage": 2
+        },
+        {
+          "id": "4c2",
+          "say": "And it shows a relay through a second hospital as the alternative.",
+          "action": "Tour stage 2, alternative."
+        },
+        {
+          "id": "4d",
+          "say": "Why this path, and why not: the recalled one is excluded.",
+          "action": "Tour stage 3.",
+          "stage": 3
+        },
+        {
+          "id": "4e",
+          "say": "What if a hospital withdraws? A simulation, and nothing is written.",
+          "action": "Tour stage 4.",
+          "stage": 4
+        },
+        {
+          "id": "4f",
+          "say": "Approve is only a preview. A human still has to confirm.",
+          "action": "Tour stage 5.",
+          "stage": 5
+        },
+        {
+          "id": "4g",
+          "say": "The tour never creates anything.",
+          "action": "Tour complete caption."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Explain, why not, what if",
+      "site": "prod",
+      "budget": 20,
+      "beats": [
+        {
+          "id": "5a",
+          "say": "Pick a need and press Find relay.",
+          "action": "Click the ventilator need, click Find relay."
+        },
+        {
+          "id": "5b",
+          "say": "Every answer explains why this path, and why not the others.",
+          "action": "Highlight the why-this-match text."
+        },
+        {
+          "id": "5c",
+          "say": "And What if simulates a hospital withdrawing. Nothing is written, and the plan shows its effect.",
+          "action": "Click a hospital, click What if."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Rovo agent and skill",
+      "site": "prod",
+      "budget": 35,
+      "beats": [
+        {
+          "id": "6a",
+          "say": "Now the Rovo agent, MediMesh Coordinator. A skill gives it a fixed playbook, so every answer has the same format.",
+          "action": "Open Rovo chat, pick the agent."
+        },
+        {
+          "id": "6b",
+          "say": "We ask in plain language.",
+          "action": "Type: Who can supply a ventilator for Kukatpally?"
+        },
+        {
+          "id": "6c",
+          "say": "It reads Jira through Forge actions, and answers with a recommended option, a relay alternative, and the recalled offer, excluded.",
+          "action": "Wait for the answer, highlight its parts."
+        },
+        {
+          "id": "6d",
+          "say": "Before it writes anything, it asks for explicit confirmation.",
+          "action": "Highlight the confirmation question."
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Teamwork Graph",
+      "site": "prod",
+      "budget": 25,
+      "beats": [
+        {
+          "id": "7a",
+          "say": "Teamwork Graph connects hospitals to people. Each hospital is a Team, and the approver is a member of that Team.",
+          "action": "Highlight the Teamwork Graph (live) badge."
+        },
+        {
+          "id": "7b",
+          "say": "Each step shows its suggested approver. It is a suggestion: a person decides.",
+          "action": "Highlight approver chips."
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Human gate",
+      "site": "dev",
+      "budget": 25,
+      "beats": [
+        {
+          "id": "8a",
+          "say": "Nothing is created until a human approves. Approve opens a confirmation sheet.",
+          "action": "Select need, Find relay, click Approve exchange."
+        },
+        {
+          "id": "8b",
+          "say": "On confirm, MediMesh creates a Jira task, assigned to the suggested approver.",
+          "action": "Click Confirm; show the task in the timeline."
+        },
+        {
+          "id": "8c",
+          "say": "Moving it forward is a human decision too. Here, a person sets the task to In Progress. The Rovo agent can do the same, with a comment, but only after you confirm.",
+          "action": "Rovo agent: move the task to In Progress with a comment; confirm.",
+          "clip": "85"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Inside Atlassian",
+      "site": "dev",
+      "budget": 25,
+      "beats": [
+        {
+          "id": "9a",
+          "say": "On the Jira issue, a panel shows the relay chain, the approver, and the timeline.",
+          "action": "Open the task, open the MediMesh relay panel.",
+          "clip": "95"
+        },
+        {
+          "id": "9b",
+          "say": "A dashboard gadget counts open needs, offers, matches and stuck exchanges.",
+          "action": "Dashboard with the gadget.",
+          "clip": "92"
+        },
+        {
+          "id": "9c",
+          "say": "A new need issue triggers an automatic proposal.",
+          "action": "New need issue, then its proposal comment.",
+          "clip": "93"
+        },
+        {
+          "id": "9d",
+          "say": "And a daily nudge comments once on stuck exchanges.",
+          "action": "Get started: Run it once now.",
+          "clip": "94"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Close",
+      "site": "cards",
+      "budget": 15,
+      "beats": [
+        {
+          "id": "10a",
+          "say": "MediMesh: Forge, Jira, Rovo, and Teamwork Graph. AI suggests. Humans decide. All data is fictional sample data, and FHIR-ready is unit-tested only. Narration is an AI voice.",
+          "action": "Closing card."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 1.0,
+ "leadOut": 0.6,
+ "beats": [
+  {
+   "id": "5a",
+   "steps": [
+    {
+     "box": [
+      394,
+      602,
+      304,
+      93
+     ],
+     "label": "Step 1 - Pick a need",
+     "click": true,
+     "hold": 0.5,
+     "at": [
+      539,
+      649
+     ]
+    },
+    {
+     "box": [
+      393,
+      817,
+      306,
+      55
+     ],
+     "label": "Step 2 - Find relay",
+     "click": true,
+     "hold": 3.2,
+     "at": [
+      545,
+      844
+     ]
+    }
+   ]
+  },
+  {
+   "id": "5b",
+   "steps": [
+    {
+     "box": [
+      1441,
+      612,
+      360,
+      101
+     ],
+     "label": "Why this path",
+     "hold": 1.2,
+     "at": [
+      1617,
+      661
+     ]
+    },
+    {
+     "box": [
+      784,
+      618,
+      208,
+      86
+     ],
+     "label": "Why not: recalled offer excluded",
+     "hold": 1.0,
+     "at": [
+      883,
+      655
+     ]
+    }
+   ]
+  },
+  {
+   "id": "5c",
+   "steps": [
+    {
+     "box": [
+      1102,
+      443,
+      147,
+      98
+     ],
+     "label": "Step 3 - Pick a hospital",
+     "click": true,
+     "hold": 0.5,
+     "at": [
+      1173,
+      484
+     ]
+    },
+    {
+     "box": [
+      1441,
+      466,
+      226,
+      29
+     ],
+     "label": "Step 4 - What if it withdraws?",
+     "click": true,
+     "hold": 3.5,
+     "at": [
+      1554,
+      480
+     ]
+    }
+   ]
+  }
+ ]
+}

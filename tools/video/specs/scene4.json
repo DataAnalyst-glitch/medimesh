@@ -1,0 +1,46 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 1.0,
+ "leadOut": 0.5,
+ "beats": [
+  {
+   "id": "4a",
+   "steps": [
+    {
+     "box": [
+      1718,
+      166,
+      134,
+      44
+     ],
+     "label": "Click here: Judge Tour",
+     "click": true,
+     "hold": 0.8,
+     "at": [
+      1785,
+      189
+     ],
+     "clearAfter": true,
+     "preHold": 4.6
+    },
+    {
+     "scroll": [
+      1000,
+      520,
+      "down",
+      3
+     ],
+     "hold": 0.6
+    }
+   ]
+  },
+  {
+   "id": "tour",
+   "steps": [
+    {
+     "wait": 34
+    }
+   ]
+  }
+ ]
+}

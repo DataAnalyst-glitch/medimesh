@@ -1,0 +1,54 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "9a",
+   "steps": [
+    {
+     "box": [
+      355,
+      508,
+      796,
+      67
+     ],
+     "label": "Relay chain",
+     "hold": 0.8,
+     "at": [
+      600,
+      545
+     ]
+    },
+    {
+     "box": [
+      355,
+      589,
+      870,
+      44
+     ],
+     "label": "Suggested approver (Teamwork Graph)",
+     "hold": 0.8,
+     "at": [
+      700,
+      611
+     ]
+    },
+    {
+     "box": [
+      355,
+      796,
+      478,
+      81
+     ],
+     "label": "Timeline: To Do -> In Progress",
+     "hold": 1.2,
+     "at": [
+      500,
+      836
+     ]
+    }
+   ]
+  }
+ ]
+}

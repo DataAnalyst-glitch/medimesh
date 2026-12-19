@@ -1,0 +1,54 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "9b",
+   "steps": [
+    {
+     "box": [
+      360,
+      135,
+      752,
+      298
+     ],
+     "label": "Dashboard gadget",
+     "hold": 0.6,
+     "at": [
+      740,
+      300
+     ]
+    },
+    {
+     "box": [
+      388,
+      245,
+      413,
+      120
+     ],
+     "label": "Open needs, offers, matches",
+     "hold": 0.6,
+     "at": [
+      600,
+      310
+     ]
+    },
+    {
+     "box": [
+      954,
+      245,
+      130,
+      120
+     ],
+     "label": "Stuck exchanges",
+     "hold": 1.0,
+     "at": [
+      1020,
+      310
+     ]
+    }
+   ]
+  }
+ ]
+}

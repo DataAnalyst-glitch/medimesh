@@ -1,0 +1,94 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.6,
+ "leadOut": 0.8,
+ "beats": [
+  {
+   "id": "7s",
+   "steps": [
+    {
+     "box": [
+      394,
+      602,
+      304,
+      93
+     ],
+     "label": "Pick the ventilator need",
+     "click": true,
+     "hold": 0.3,
+     "at": [
+      539,
+      649
+     ]
+    },
+    {
+     "box": [
+      393,
+      817,
+      306,
+      55
+     ],
+     "label": "Find relay",
+     "click": true,
+     "hold": 3.0,
+     "at": [
+      545,
+      844
+     ]
+    }
+   ]
+  },
+  {
+   "id": "7a",
+   "steps": [
+    {
+     "box": [
+      1425,
+      392,
+      388,
+      48
+     ],
+     "label": "Teamwork Graph (live)",
+     "hold": 2.0,
+     "at": [
+      1560,
+      416
+     ]
+    },
+    {
+     "box": [
+      1456,
+      560,
+      350,
+      52
+     ],
+     "label": "Approver = member of the Team",
+     "hold": 1.5,
+     "at": [
+      1620,
+      586
+     ]
+    }
+   ]
+  },
+  {
+   "id": "7b",
+   "steps": [
+    {
+     "box": [
+      1456,
+      560,
+      350,
+      52
+     ],
+     "label": "A suggestion: a person decides",
+     "hold": 2.5,
+     "at": [
+      1700,
+      586
+     ]
+    }
+   ]
+  }
+ ]
+}

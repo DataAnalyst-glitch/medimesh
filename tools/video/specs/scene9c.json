@@ -1,0 +1,54 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "9c",
+   "steps": [
+    {
+     "box": [
+      1578,
+      384,
+      276,
+      54
+     ],
+     "label": "A new need issue",
+     "hold": 0.4,
+     "at": [
+      1700,
+      410
+     ]
+    },
+    {
+     "box": [
+      367,
+      471,
+      906,
+      122
+     ],
+     "label": "Automatic proposal comment",
+     "hold": 0.8,
+     "at": [
+      800,
+      530
+     ]
+    },
+    {
+     "box": [
+      411,
+      825,
+      420,
+      30
+     ],
+     "label": "A human must approve",
+     "hold": 1.2,
+     "at": [
+      600,
+      840
+     ]
+    }
+   ]
+  }
+ ]
+}

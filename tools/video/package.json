@@ -1,0 +1,7 @@
+{
+  "name": "medimesh-video-tools",
+  "private": true,
+  "description": "Recorder helpers for the MediMesh demo video (not part of the Forge app).",
+  "type": "module",
+  "dependencies": { "playwright": "^1.66.1" }
+}

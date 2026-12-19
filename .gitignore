@@ -3,3 +3,8 @@ node_modules/
 
 /.forge/
 static/ui/preview/
+
+# Demo-video working files: recorded clips, audio, renders, and the browser profile (holds a Jira login, never commit)
+/tools/video/.profile/
+/tools/video/work/
+/tools/video/out/

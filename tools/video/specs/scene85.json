@@ -1,0 +1,105 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "8c",
+   "steps": [
+    {
+     "box": [
+      1357,
+      122,
+      78,
+      32
+     ],
+     "label": "Step 1 - Open the status menu",
+     "click": true,
+     "hold": 0.8,
+     "at": [
+      1396,
+      138
+     ]
+    },
+    {
+     "box": [
+      1367,
+      174,
+      81,
+      29
+     ],
+     "label": "Step 2 - In Progress",
+     "click": true,
+     "hold": 3.0,
+     "at": [
+      1405,
+      189
+     ]
+    }
+   ]
+  },
+  {
+   "id": "9a",
+   "steps": [
+    {
+     "box": [
+      396,
+      186,
+      36,
+      32
+     ],
+     "label": "Step 1 - Open the app panels",
+     "click": true,
+     "hold": 0.8,
+     "at": [
+      412,
+      202
+     ]
+    },
+    {
+     "box": [
+      407,
+      318,
+      159,
+      29
+     ],
+     "label": "Step 2 - MediMesh relay",
+     "click": true,
+     "hold": 8.0,
+     "at": [
+      500,
+      332
+     ]
+    },
+    {
+     "box": [
+      355,
+      649,
+      612,
+      73
+     ],
+     "label": "Relay chain",
+     "hold": 1.0,
+     "at": [
+      600,
+      685
+     ]
+    },
+    {
+     "box": [
+      355,
+      730,
+      882,
+      40
+     ],
+     "label": "Suggested approver (Teamwork Graph)",
+     "hold": 1.5,
+     "at": [
+      700,
+      750
+     ]
+    }
+   ]
+  }
+ ]
+}

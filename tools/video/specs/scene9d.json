@@ -1,0 +1,42 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "9d",
+   "steps": [
+    {
+     "box": [
+      1485,
+      173,
+      113,
+      42
+     ],
+     "label": "Step 1 - Get started",
+     "click": true,
+     "hold": 0.8,
+     "at": [
+      1541,
+      194
+     ]
+    },
+    {
+     "box": [
+      1009,
+      547,
+      125,
+      29
+     ],
+     "label": "Step 2 - Run the daily nudge once",
+     "click": true,
+     "hold": 4.5,
+     "at": [
+      1071,
+      562
+     ]
+    }
+   ]
+  }
+ ]
+}

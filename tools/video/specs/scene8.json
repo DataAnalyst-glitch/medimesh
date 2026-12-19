@@ -1,0 +1,86 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 0.8,
+ "leadOut": 1.0,
+ "beats": [
+  {
+   "id": "8a",
+   "steps": [
+    {
+     "box": [
+      394,
+      602,
+      304,
+      93
+     ],
+     "label": "Step 1 - Pick a need",
+     "click": true,
+     "hold": 0.3,
+     "at": [
+      539,
+      649
+     ]
+    },
+    {
+     "box": [
+      393,
+      817,
+      306,
+      55
+     ],
+     "label": "Step 2 - Find relay",
+     "click": true,
+     "hold": 3.0,
+     "at": [
+      545,
+      844
+     ]
+    },
+    {
+     "scroll": [
+      1592,
+      612,
+      "down",
+      10
+     ],
+     "hold": 0.8
+    },
+    {
+     "box": [
+      1426,
+      823,
+      391,
+      54
+     ],
+     "label": "Step 3 - Approve exchange",
+     "click": true,
+     "hold": 2.0,
+     "at": [
+      1621,
+      850
+     ]
+    }
+   ]
+  },
+  {
+   "id": "8b",
+   "steps": [
+    {
+     "box": [
+      1086,
+      849,
+      282,
+      39
+     ],
+     "label": "Step 4 - Confirm (human decides)",
+     "click": true,
+     "hold": 4.5,
+     "at": [
+      1226,
+      868
+     ]
+    }
+   ]
+  }
+ ]
+}

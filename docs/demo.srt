@@ -1,0 +1,260 @@
+1
+00:00:00,400 --> 00:00:03,373
+An ICU suddenly needs a portable ventilator.
+
+2
+00:00:03,553 --> 00:00:05,980
+A patient is waiting, and minutes matter.
+
+3
+00:00:07,000 --> 00:00:10,638
+A hospital nearby has one sitting idle, but
+nobody knows.
+
+4
+00:00:10,817 --> 00:00:13,452
+So it comes down to phone calls and group
+chats.
+
+5
+00:00:14,440 --> 00:00:17,804
+And that idle ventilator may be recalled, or
+expired.
+
+6
+00:00:17,984 --> 00:00:19,603
+Using it would be dangerous.
+
+7
+00:00:20,650 --> 00:00:25,811
+In our sample story, Kukatpally needs a
+ventilator, and Gachibowli has one to offer.
+
+8
+00:00:27,298 --> 00:00:29,907
+The right equipment may be one hospital away.
+
+9
+00:00:30,948 --> 00:00:36,408
+This is MediMesh, a Jira app built with Forge,
+a Rovo agent, and Teamwork Graph.
+
+10
+00:00:37,674 --> 00:00:39,358
+Every hospital is a node.
+
+11
+00:00:39,538 --> 00:00:42,173
+Needs and offers are ordinary Jira issues.
+
+12
+00:00:43,444 --> 00:00:48,033
+These chips say what you are looking at:
+sample data from fictional hospitals, live
+
+13
+00:00:48,053 --> 00:00:51,808
+from Jira, and FHIR-ready, which is
+unit-tested only.
+
+14
+00:00:54,110 --> 00:00:56,055
+To start, open Get started.
+
+15
+00:00:57,928 --> 00:01:00,290
+Pick the Jira project that holds your data.
+
+16
+00:01:00,469 --> 00:01:01,737
+MESH is the default.
+
+17
+00:01:02,949 --> 00:01:05,623
+One click loads a fictional sample network.
+
+18
+00:01:06,840 --> 00:01:09,227
+Optionally, map hospitals to Teams.
+
+19
+00:01:10,441 --> 00:01:11,930
+Then try the Rovo agent.
+
+20
+00:01:14,230 --> 00:01:15,420
+Now the Judge Tour.
+
+21
+00:01:15,599 --> 00:01:17,635
+One click replays the whole story.
+
+22
+00:01:17,813 --> 00:01:20,096
+It is read-only: nothing is written.
+
+23
+00:01:21,819 --> 00:01:23,829
+Kukatpally needs a ventilator now.
+
+24
+00:01:24,819 --> 00:01:27,975
+One live read of Jira recommends a direct
+transfer.
+
+25
+00:01:28,619 --> 00:01:32,204
+And it shows a relay through a second hospital
+as the alternative.
+
+26
+00:01:34,119 --> 00:01:37,770
+Why this path, and why not: the recalled one
+is excluded.
+
+27
+00:01:38,319 --> 00:01:40,108
+What if a hospital withdraws?
+
+28
+00:01:40,287 --> 00:01:42,649
+A simulation, and nothing is written.
+
+29
+00:01:44,619 --> 00:01:46,355
+Approve is only a preview.
+
+30
+00:01:46,535 --> 00:01:48,454
+A human still has to confirm.
+
+31
+00:01:48,819 --> 00:01:50,634
+The tour never creates anything.
+
+32
+00:01:51,929 --> 00:01:53,796
+Pick a need and press Find relay.
+
+33
+00:01:58,176 --> 00:02:01,787
+Every answer explains why this path, and why
+not the others.
+
+34
+00:02:04,096 --> 00:02:06,523
+And What if simulates a hospital withdrawing.
+
+35
+00:02:06,702 --> 00:02:09,572
+Nothing is written, and the plan shows its
+effect.
+
+36
+00:02:12,486 --> 00:02:15,212
+Now the Rovo agent, MediMesh Coordinator.
+
+37
+00:02:15,392 --> 00:02:19,589
+A skill gives it a fixed playbook, so every
+answer has the same format.
+
+38
+00:02:25,121 --> 00:02:26,740
+We ask in plain language.
+
+39
+00:02:34,370 --> 00:02:39,064
+It reads Jira through Forge actions, and
+answers with a recommended option, a relay
+
+40
+00:02:39,084 --> 00:02:42,265
+alternative, and the recalled offer, excluded.
+
+41
+00:02:44,816 --> 00:02:48,310
+Before it writes anything, it asks for
+explicit confirmation.
+
+42
+00:02:50,439 --> 00:02:53,009
+Teamwork Graph connects hospitals to people.
+
+43
+00:02:53,189 --> 00:02:57,191
+Each hospital is a Team, and the approver is a
+member of that Team.
+
+44
+00:02:58,555 --> 00:03:00,825
+Each step shows its suggested approver.
+
+45
+00:03:01,005 --> 00:03:03,822
+It is a suggestion: a person decides.
+
+46
+00:03:05,336 --> 00:03:07,997
+Nothing is created until a human approves.
+
+47
+00:03:08,177 --> 00:03:10,317
+Approve opens a confirmation sheet.
+
+48
+00:03:16,624 --> 00:03:21,642
+On confirm, MediMesh creates a Jira task,
+assigned to the suggested approver.
+
+49
+00:03:22,986 --> 00:03:25,530
+Moving it forward is a human decision too.
+
+50
+00:03:25,709 --> 00:03:28,579
+Here, a person sets the task to In Progress.
+
+51
+00:03:28,756 --> 00:03:33,501
+The Rovo agent can do the same, with a
+comment, but only after you confirm.
+
+52
+00:03:35,836 --> 00:03:40,906
+On the Jira issue, a panel shows the relay
+chain, the approver, and the timeline.
+
+53
+00:03:44,080 --> 00:03:49,397
+A dashboard gadget counts open needs, offers,
+matches and stuck exchanges.
+
+54
+00:03:51,725 --> 00:03:54,451
+A new need issue triggers an automatic
+proposal.
+
+55
+00:03:59,565 --> 00:04:02,512
+And a daily nudge comments once on stuck
+exchanges.
+
+56
+00:04:07,058 --> 00:04:11,360
+MediMesh: Forge, Jira, Rovo, and Teamwork
+Graph.
+
+57
+00:04:11,539 --> 00:04:14,265
+AI suggests. Humans decide.
+
+58
+00:04:14,443 --> 00:04:19,252
+All data is fictional sample data, and
+FHIR-ready is unit-tested only.
+
+59
+00:04:19,430 --> 00:04:21,214
+Narration is an AI voice.
+

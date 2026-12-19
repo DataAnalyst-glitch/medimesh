@@ -1,0 +1,122 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 1.0,
+ "beats": [
+  {
+   "id": "6a",
+   "steps": [
+    {
+     "box": [
+      1657,
+      12,
+      108,
+      32
+     ],
+     "label": "Step 1 - Open Rovo chat",
+     "click": true,
+     "hold": 0.6,
+     "at": [
+      1710,
+      28
+     ]
+    },
+    {
+     "box": [
+      1531,
+      70,
+      103,
+      34
+     ],
+     "label": "Step 2 - Choose an agent",
+     "click": true,
+     "hold": 0.6,
+     "at": [
+      1582,
+      87
+     ]
+    },
+    {
+     "box": [
+      1546,
+      162,
+      331,
+      32
+     ],
+     "label": "Step 3 - Search: MediMesh",
+     "click": true,
+     "hold": 0.3,
+     "at": [
+      1714,
+      178
+     ]
+    },
+    {
+     "type": "MediMesh",
+     "hold": 1.0
+    },
+    {
+     "box": [
+      1546,
+      218,
+      331,
+      34
+     ],
+     "label": "Step 4 - MediMesh Coordinator",
+     "click": true,
+     "hold": 1.2,
+     "at": [
+      1653,
+      235
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6b",
+   "steps": [
+    {
+     "box": [
+      1500,
+      798,
+      402,
+      88
+     ],
+     "label": "Step 5 - Ask in plain language",
+     "click": true,
+     "hold": 0.4,
+     "at": [
+      1690,
+      825
+     ]
+    },
+    {
+     "type": "Who can supply a ventilator for Kukatpally?",
+     "hold": 0.8
+    },
+    {
+     "key": "Return",
+     "hold": 0.3
+    }
+   ]
+  },
+  {
+   "id": "6w",
+   "steps": [
+    {
+     "wait": 2.0
+    },
+    {
+     "js": "window.__mm.box({x:1500,y:130,w:402,h:600},'Agent is working (time-lapse: waiting cut)'); 1",
+     "hold": 1.6
+    },
+    {
+     "js": "window.__mm.mark('cut:s'); 1",
+     "hold": 0.1
+    },
+    {
+     "wait": 26
+    }
+   ]
+  }
+ ]
+}

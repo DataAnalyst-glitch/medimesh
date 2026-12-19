@@ -1,0 +1,103 @@
+{
+ "tabId": 1079182529,
+ "leadIn": 1.0,
+ "leadOut": 0.6,
+ "beats": [
+  {
+   "id": "3a",
+   "steps": [
+    {
+     "box": [
+      1503,
+      167,
+      114,
+      44
+     ],
+     "label": "Step 1 - Open Get started",
+     "click": true,
+     "hold": 1.6,
+     "at": [
+      1560,
+      189
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3b",
+   "steps": [
+    {
+     "box": [
+      392,
+      305,
+      711,
+      112
+     ],
+     "label": "Step 2 - Pick the Jira project",
+     "hold": 1.5,
+     "at": [
+      600,
+      355
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3c",
+   "steps": [
+    {
+     "box": [
+      1126,
+      305,
+      711,
+      112
+     ],
+     "label": "Step 3 - Load sample network",
+     "hold": 1.5,
+     "at": [
+      1253,
+      385
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3d",
+   "steps": [
+    {
+     "box": [
+      392,
+      428,
+      711,
+      106
+     ],
+     "label": "Step 4 - Map hospitals to Teams",
+     "hold": 1.5,
+     "at": [
+      480,
+      507
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3e",
+   "steps": [
+    {
+     "box": [
+      1126,
+      428,
+      711,
+      106
+     ],
+     "label": "Step 5 - Try the Rovo agent",
+     "hold": 1.5,
+     "at": [
+      1300,
+      470
+     ]
+    }
+   ]
+  }
+ ]
+}
