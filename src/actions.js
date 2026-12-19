@@ -23,3 +23,4 @@ export const findMatches = actions.findMatches;
 export const createExchangeRequest = actions.createExchangeRequest;
 export const getExchangeStatus = actions.getExchangeStatus;
 export const loadSampleNetwork = actions.loadSampleNetwork;
+export const updateExchangeStatus = actions.updateExchangeStatus;

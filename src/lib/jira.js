@@ -96,3 +96,25 @@ export async function linkIssues(requestJira, keyA, keyB) {
     body: JSON.stringify({ type: { name: 'Relates' }, inwardIssue: { key: keyA }, outwardIssue: { key: keyB } })
   });
 }
+
+// ---------- Lifecycle helpers (issue read, comments, transitions) ----------
+
+// Reads one issue (only the named fields). `key` must already be validated with normaliseKey.
+export const getIssue = (requestJira, key, fields) =>
+  send(requestJira, `/rest/api/3/issue/${key}?fields=${fields.join(',')}`, { method: 'GET', headers: { Accept: 'application/json' } });
+
+// Adds one plain-text comment (converted to ADF) to an issue.
+export const addComment = (requestJira, key, text) =>
+  send(requestJira, `/rest/api/3/issue/${key}/comment`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ body: toAdf(text) }) });
+
+// Lists the comments of an issue (first 100 are enough to find our own marker comment).
+export const listComments = (requestJira, key) =>
+  send(requestJira, `/rest/api/3/issue/${key}/comment?maxResults=100`, { method: 'GET', headers: { Accept: 'application/json' } });
+
+// Lists the transitions the caller may currently perform on an issue.
+export const getTransitions = (requestJira, key) =>
+  send(requestJira, `/rest/api/3/issue/${key}/transitions`, { method: 'GET', headers: { Accept: 'application/json' } });
+
+// Performs one workflow transition by id (Jira replies 204 with no body).
+export const doTransition = (requestJira, key, transitionId) =>
+  send(requestJira, `/rest/api/3/issue/${key}/transitions`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ transition: { id: String(transitionId) } }) });

@@ -4,7 +4,7 @@
 // action inputs by name. `requestJira` is injected (as the current user in Forge).
 //
 //   READ  : search-resources, find-matches, get-exchange-status
-//   WRITE : create-exchange-request (Rovo shows a confirmation card first)
+//   WRITE : create-exchange-request, update-exchange-status (Rovo shows a confirmation card first)
 //   SETUP : load-sample-network (creates fictional SAMPLE DATA issues; idempotent)
 //
 // The app NEVER moves anything. It only creates Jira tasks that ask humans to approve.
@@ -20,8 +20,13 @@ import {
   loadResourceIssues,
   searchIssues,
   createIssue,
-  linkIssues
+  linkIssues,
+  getIssue,
+  addComment,
+  getTransitions,
+  doTransition
 } from './jira.js';
+import { normaliseTarget, planTransition, pickTransition, STEP, ageHours, isStuck, DEFAULT_STUCK_DAYS } from './lifecycle.js';
 
 const slug = (v) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const fail = (message) => ({ status: 'ERROR', dataLabel: ERROR_LABEL, message });
@@ -205,26 +210,79 @@ export function createActions(requestJira, now = () => new Date()) {
   }
 
   // READ: status of exchange tasks, for one need or all.
+  // Optional view "stuck": only tasks still To Do for at least `stuckDays` (default 2) days, measured from
+  // Jira's real created time. The threshold is a configurable default, never a measured fact.
   async function getExchangeStatus(payload = {}) {
     const needKey = payload.needKey ? normaliseKey(payload.needKey) : null;
     if (payload.needKey && !needKey) return fail(`"${payload.needKey}" is not a MESH issue key.`);
+    const stuckView = slug(payload.view) === 'stuck';
+    const days = Number(payload.stuckDays);
+    const stuckDays = Number.isFinite(days) && days > 0 ? days : DEFAULT_STUCK_DAYS;
     const jql = `project = ${PROJECT_KEY} AND labels = "mesh-exchange"${needKey ? ` AND labels = "mesh-need-${needKey}"` : ''} ORDER BY key ASC`;
-    const r = await searchIssues(requestJira, jql, ['summary', 'labels', 'status']);
+    const r = await searchIssues(requestJira, jql, ['summary', 'labels', 'status', 'created']);
     if (!r.ok) return fail(r.message);
-    const tasks = r.issues.map((i) => ({
-      key: i.key,
-      summary: i.fields.summary,
-      status: i.fields.status?.name,
-      done: i.fields.status?.statusCategory?.key === 'done',
-      forNeed: (i.fields.labels || []).find((l) => l.startsWith('mesh-need-'))?.slice('mesh-need-'.length) || null
-    }));
+    const nowDate = now();
+    const tasks = r.issues.map((i) => {
+      const hours = ageHours(i.fields.created, nowDate);
+      return {
+        key: i.key,
+        summary: i.fields.summary,
+        status: i.fields.status?.name,
+        done: i.fields.status?.statusCategory?.key === 'done',
+        forNeed: (i.fields.labels || []).find((l) => l.startsWith('mesh-need-'))?.slice('mesh-need-'.length) || null,
+        created: i.fields.created || null,
+        ageDays: hours === null ? null : Math.round((hours / 24) * 10) / 10,
+        stuck: isStuck({ categoryKey: i.fields.status?.statusCategory?.key, created: i.fields.created }, nowDate, stuckDays)
+      };
+    });
+    const shown = stuckView ? tasks.filter((t) => t.stuck) : tasks;
     return {
       status: 'OK',
       dataLabel: DATA_LABEL,
-      count: tasks.length,
+      count: shown.length,
       allApprovedAndDone: tasks.length > 0 && tasks.every((t) => t.done),
-      tasks,
-      ...(tasks.length === 0 ? { message: 'No exchange requests found.' } : {})
+      tasks: shown,
+      ...(stuckView ? { view: 'stuck', stuckThresholdDays: stuckDays, thresholdNote: 'Threshold is a configurable default (stuckDays), not a measurement. Age is computed from each task\'s real Jira created time.' } : {}),
+      ...(shown.length === 0 ? { message: stuckView ? `No exchange task has been To Do for ${stuckDays} day(s) or more.` : 'No exchange requests found.' } : {})
+    };
+  }
+
+  // WRITE: moves a MediMesh-created exchange task To Do -> In Progress -> Done and comments on it.
+  // Runs as the user; Jira refuses transitions the user is not allowed to make. Rovo shows a confirmation first.
+  async function updateExchangeStatus(payload = {}) {
+    const taskKey = normaliseKey(payload.taskKey);
+    const target = normaliseTarget(payload.status);
+    if (!taskKey) return fail('taskKey must be a MESH issue key. Nothing was changed.');
+    if (!target) return fail('status must be "In Progress" or "Done". Nothing was changed.');
+    const issue = await getIssue(requestJira, taskKey, ['summary', 'labels', 'status']);
+    if (!issue.ok) return fail(`${issue.message} Nothing was changed.`);
+    // Only tasks created by create-exchange-request carry this label; everything else is refused.
+    if (!(issue.body?.fields?.labels || []).includes('mesh-exchange')) {
+      return fail(`${taskKey} is not a MediMesh exchange task, so MediMesh will not change it. Nothing was changed.`);
+    }
+    const from = issue.body.fields.status;
+    const plan = planTransition(from?.statusCategory?.key, target);
+    if (plan.action === 'reject') return fail(`${plan.reason} ${taskKey} is currently "${from?.name}". Nothing was changed.`);
+    if (plan.action === 'noop') return { status: 'NO_CHANGE', dataLabel: DATA_LABEL, taskKey, currentStatus: from?.name, message: `${plan.reason} Nothing was changed.` };
+
+    const options = await getTransitions(requestJira, taskKey);
+    if (!options.ok) return fail(`${options.message} Nothing was changed.`);
+    const transition = pickTransition(options.body?.transitions, target);
+    if (!transition) return fail(`No workflow transition to ${STEP[target].label} is available for ${taskKey}. Nothing was changed.`);
+    const moved = await doTransition(requestJira, taskKey, transition.id);
+    if (!moved.ok) return fail(`${moved.message} Nothing was changed.`);
+
+    const note = String(payload.comment || '').trim().slice(0, 1000);
+    const text = `[MediMesh] Status changed from ${from?.name} to ${transition.to?.name || STEP[target].label} after confirmation by a human.${note ? `\n${note}` : ''}\nMediMesh moves nothing; humans at the hospitals carry out and approve each transfer.`;
+    const commented = await addComment(requestJira, taskKey, text);
+    return {
+      status: 'UPDATED',
+      dataLabel: DATA_LABEL,
+      taskKey,
+      from: from?.name,
+      to: transition.to?.name || STEP[target].label,
+      commentAdded: commented.ok,
+      message: commented.ok ? `${taskKey} moved to ${transition.to?.name || STEP[target].label} and a comment was added.` : `${taskKey} was moved, but the comment could not be added: ${commented.message}`
     };
   }
 
@@ -247,5 +305,5 @@ export function createActions(requestJira, now = () => new Date()) {
     return { status: 'OK', dataLabel: DATA_LABEL, created: createdKeys.length, skippedExisting: skipped, createdKeys, note: 'SAMPLE DATA: fictional hospitals, no patient data.' };
   }
 
-  return { whatIf, getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, loadSampleNetwork };
+  return { whatIf, getNetwork, searchResources, findMatches: findMatchesAction, createExchangeRequest, getExchangeStatus, updateExchangeStatus, loadSampleNetwork };
 }

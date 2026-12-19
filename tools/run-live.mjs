@@ -13,7 +13,7 @@ const token = process.env.FORGE_API_TOKEN;
 const site = (arg('site') || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
 const action = arg('action');
 const payload = JSON.parse(arg('payload') || '{}');
-const handlers = { 'load-sample-network': 'loadSampleNetwork', 'search-resources': 'searchResources', 'find-matches': 'findMatches', 'create-exchange-request': 'createExchangeRequest', 'get-exchange-status': 'getExchangeStatus' };
+const handlers = { 'load-sample-network': 'loadSampleNetwork', 'search-resources': 'searchResources', 'find-matches': 'findMatches', 'create-exchange-request': 'createExchangeRequest', 'get-exchange-status': 'getExchangeStatus', 'update-exchange-status': 'updateExchangeStatus' };
 if (!email || !token || !site || !handlers[action]) {
   console.error('Usage: FORGE_EMAIL=... FORGE_API_TOKEN=... node tools/run-live.mjs --site <site> --action <' + Object.keys(handlers).join('|') + '> [--payload \'{"needKey":"MESH-1"}\']');
   process.exit(2);

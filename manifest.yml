@@ -41,7 +41,15 @@ modules:
         steps list is in execution order), so the user sees who sends what to
         whom.
 
-        Writing: you have exactly two write actions. create-exchange-request:
+        Follow the relay-planner skill for how to choose actions and how to
+        answer.
+
+        Writing: you have exactly three write actions. update-exchange-status:
+        BEFORE calling it, tell the user the task key, its current status and
+        the new status (In Progress or Done) and ask for explicit
+        confirmation; it only works on tasks MediMesh created. For "what is
+        stuck", call get-exchange-status with view "stuck".
+        create-exchange-request:
         BEFORE calling it, tell the user the exact need and chain you will
         create approval tasks for and ask for explicit confirmation; call it
         only with needKey and offerKeys copied unchanged from a find-matches
@@ -61,12 +69,37 @@ modules:
         - Show me all open needs
         - Find matches and relay chains for every open need
         - What is the status of our exchange requests?
+      skills:
+        - relay-planner
       actions:
         - search-resources
         - find-matches
         - create-exchange-request
         - get-exchange-status
+        - update-exchange-status
         - load-sample-network
+  rovo:skill:
+    - key: relay-planner
+      source:
+        dir: agent/skills/relay-planner
+      dependencies:
+        tools:
+          - search-resources
+          - find-matches
+          - create-exchange-request
+          - get-exchange-status
+          - update-exchange-status
+  trigger:
+    # Proactive proposal: one comment on each new MESH need. Jira's created-issue event has no labels,
+    # so this filter selects project MESH and the handler checks the mesh-need label. See src/lib/trigger-core.js.
+    - key: need-created-trigger
+      function: needCreated
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
+        expression: "event.issue.fields?.project?.key == 'MESH'"
+        onError: IGNORE_AND_LOG
   action:
     - key: search-resources
       name: Search Resources
@@ -141,14 +174,48 @@ modules:
       name: Get Exchange Status
       function: getExchangeStatus
       actionVerb: GET
-      description: Reads Jira (live) and returns the exchange approval tasks and
-        their statuses, for one need or all.
+      description: Reads Jira (live) and returns the exchange approval tasks, their
+        statuses and real ages, for one need or all. With view stuck, returns only
+        tasks still To Do for longer than a threshold.
       inputs:
         needKey:
           title: Need Key
           type: string
           required: false
           description: Optional Jira key of the need, e.g. MESH-1
+        view:
+          title: View
+          type: string
+          required: false
+          description: "Optional. Use stuck to list only tasks still To Do for too long."
+        stuckDays:
+          title: Stuck Days
+          type: string
+          required: false
+          description: "Optional threshold in days for the stuck view (default 2). A configurable default, not a measurement."
+    - key: update-exchange-status
+      name: Update Exchange Status
+      function: updateExchangeStatus
+      actionVerb: UPDATE
+      description: Moves a MediMesh exchange approval task from To Do to In
+        Progress, or from In Progress to Done, and adds a comment. Changes Jira;
+        the user must confirm first. Refuses any issue MediMesh did not create.
+      inputs:
+        taskKey:
+          title: Task Key
+          type: string
+          required: true
+          description: Jira key of the exchange task, e.g. MESH-9, as listed by get-exchange-status
+        status:
+          title: New Status
+          type: string
+          required: true
+          description: "In Progress or Done"
+        comment:
+          title: Comment
+          type: string
+          required: false
+          description: Optional note to add to the task
     - key: load-sample-network
       name: Load Sample Network
       function: loadSampleNetwork
@@ -166,6 +233,10 @@ modules:
       handler: actions.createExchangeRequest
     - key: getExchangeStatus
       handler: actions.getExchangeStatus
+    - key: updateExchangeStatus
+      handler: actions.updateExchangeStatus
+    - key: needCreated
+      handler: trigger.handler
     - key: loadSampleNetwork
       handler: actions.loadSampleNetwork
 resources:
@@ -176,6 +247,13 @@ permissions:
     - read:jira-work
     - write:jira-work
 app:
+  rovo:
+    tag: mesh
+    description: Plans hospital equipment transfers and relay chains in Jira.
+    keywords:
+      - hospital
+      - relay
+      - supply
   runtime:
     name: nodejs24.x
     memoryMB: 256
