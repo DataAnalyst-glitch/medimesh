@@ -13,3 +13,9 @@ All data in this repo is fictional SAMPLE DATA. No patient data.
 See `docs/DECISIONS.md`.
 
 Judges: see `docs/JUDGE_GUIDE.md`.
+
+## Deeper Atlassian usage (agent, trigger, lifecycle, Teamwork Graph)
+- **Rovo skill `relay-planner`** (`agent/skills/relay-planner/SKILL.md`): a playbook for the agent (which action when, answer format, confirmation before writes, SAMPLE DATA wording).
+- **Proactive trigger** (`avi:jira:created:issue`, `src/trigger.js`): a new MESH need gets ONE comment "MediMesh proposal" with the recommended option, alternatives, excluded offers and impact. Nothing is created; a human must approve.
+- **Lifecycle**: action `update-exchange-status` (To Do, In Progress, Done, only for MediMesh tasks, after confirmation) and `get-exchange-status` with `view: stuck`.
+- **Teamwork Graph (read-only, Preview API)**: suggested approvers from an Atlassian Team named after a hospital. Optional: without a team the app shows "No team mapped" and works as before.

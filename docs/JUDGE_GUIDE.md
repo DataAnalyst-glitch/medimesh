@@ -30,3 +30,14 @@ Jira > Apps > **MediMesh Network**. Click the need "Portable ventilator x1" (Kuk
 | Live real-hospital directory | Not built |
 
 Egress: none. Scopes: Jira read/write only.
+
+## New: skill, proactive trigger, lifecycle, Teamwork Graph
+| Module | What to try | Human gate |
+|---|---|---|
+| Rovo skill `relay-planner` | Ask the agent "Who can supply a ventilator for Kukatpally?" The answer follows the skill: recommended, alternatives, excluded with reasons, impact | Skill demands confirmation before any write |
+| Trigger `avi:jira:created:issue` | Create a need in project MESH (labels `mesh-need`, `hospital-sample-<name>`, `item-<name>`, `mesh-sample`; summary ending `x1`). Within about a minute ONE comment "MediMesh proposal (SAMPLE DATA)" appears. No tasks are created | Comment says a human must approve; nothing is created |
+| `update-exchange-status` | After approval tasks exist, ask the agent to move a task to In Progress, then Done. It asks you to confirm first and refuses non-MediMesh issues | Confirmation card |
+| Stuck view | Ask "Which exchange tasks are stuck?" Uses real created time; threshold default 2 days (configurable) | Read-only |
+| Teamwork Graph approvers (needs the Phase 2 deploy and re-consent) | Create Atlassian Teams named like the hospitals; results then show "Teamwork Graph (live)" and approver names; without teams you see "No team mapped" | Approvers are suggestions; humans approve |
+
+Scopes: Phase 1 adds none. Phase 2 adds `read:graph:user:atlassian` and `read:graph:team:atlassian` (read-only; requires re-consent). Teamwork Graph is a Preview API; failures fall back to "No team mapped". Egress: none.

@@ -64,13 +64,14 @@ export async function searchIssues(requestJira, jql, fields) {
   return { ok: true, issues };
 }
 
-export const RESOURCE_FIELDS = ['summary', 'labels', 'priority', 'status'];
+// reporter and assignee are read only to find people whose Teamwork Graph teams may map to a hospital.
+export const RESOURCE_FIELDS = ['summary', 'labels', 'priority', 'status', 'reporter', 'assignee'];
 
 // All open offers and needs in MESH.
 export const loadResourceIssues = (requestJira) => searchIssues(requestJira, NEED_OR_OFFER_JQL, RESOURCE_FIELDS);
 
 // Creates one issue; returns { ok, key } or the failure.
-export async function createIssue(requestJira, { summary, description, labels, priority, issueType = 'Task' }) {
+export async function createIssue(requestJira, { summary, description, labels, priority, assigneeAccountId, issueType = 'Task' }) {
   const r = await send(requestJira, '/rest/api/3/issue', {
     method: 'POST',
     headers: JSON_HEADERS,
@@ -81,7 +82,8 @@ export async function createIssue(requestJira, { summary, description, labels, p
         summary: String(summary).slice(0, 200),
         description: toAdf(description),
         labels,
-        ...(priority ? { priority: { name: priority } } : {})
+        ...(priority ? { priority: { name: priority } } : {}),
+        ...(assigneeAccountId ? { assignee: { accountId: assigneeAccountId } } : {})
       }
     })
   });

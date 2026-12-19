@@ -32,8 +32,11 @@ export function fakeJira(initial = []) {
     }
     if (path === '/rest/api/3/issue') {
       const f = body.fields;
+      // Jira refuses an assignee who cannot be assigned in the project (simulated by the id "acc-bad").
+      if (f.assignee?.accountId === 'acc-bad') return bad(400, { errors: { assignee: 'User cannot be assigned issues.' } });
       const issue = jiraIssue(`MESH-${next++}`, f.summary, f.labels, f.priority?.name);
       issue.description = f.description;
+      issue.fields.assignee = f.assignee || null;
       issues.push(issue);
       return ok({ key: issue.key });
     }

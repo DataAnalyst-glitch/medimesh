@@ -16,7 +16,10 @@ const assumeTrustedRoute = forgeApi.assumeTrustedRoute || forgeApi.default?.assu
 // Paths are built only from fixed strings and keys validated as MESH-<number>.
 const requestJira = (path, options) => api.asUser().requestJira(assumeTrustedRoute(path), options);
 
-const actions = createActions(requestJira);
+// Teamwork Graph is optional (read-only, Preview): approvers are suggested only when it answers.
+const requestTwg = (query, variables) => api.asUser().requestTeamworkGraph(query, variables);
+
+const actions = createActions(requestJira, () => new Date(), requestTwg);
 
 export const searchResources = actions.searchResources;
 export const findMatches = actions.findMatches;

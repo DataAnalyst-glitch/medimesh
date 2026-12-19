@@ -293,6 +293,11 @@ export default function App() {
             </div>
           )}
 
+          {/* Teamwork Graph badge: shown as live ONLY when real graph data came back; otherwise a neutral chip. */}
+          {result?.suggestedApprovers && (result.suggestedApprovers.source
+            ? <div className="twg"><span className="chip chip-live">Teamwork Graph (live)</span> suggested approvers, a human still decides</div>
+            : <div className="twg"><span className="chip">No team mapped</span></div>)}
+
           {opts.map((o, i) => (
             <div key={o.offerKeys} role="button" tabIndex="0" aria-pressed={i === sel} className={`opt card3d ${i === sel ? 'sel' : ''} ${sim && (sim.phase === 'rerouted' || sim.phase === 'lost') ? 'dim' : ''}`} onClick={() => choose(i)} onKeyDown={(e) => e.key === 'Enter' && choose(i)} onPointerMove={tilt} onPointerLeave={untilt}>
               <div className="opt-head">
@@ -304,7 +309,7 @@ export default function App() {
                 <span><b>{o.score.totalDistanceKm ?? '–'}</b> km</span>
                 <span><b>{o.score.expiryMarginDays ?? '–'}</b> days to expiry</span>
               </div>
-              {o.steps.map((s) => <div className="step" key={s.order}>{iconFor(s.item)} {s.order}. {s.fromName} → {s.toName}</div>)}
+              {o.steps.map((s) => <div className="step" key={s.order}>{iconFor(s.item)} {s.order}. {s.fromName} → {s.toName}{s.approver && <small className="appr">Approver: {s.approver.name}, Team {s.approver.team}</small>}</div>)}
               <p className={`why ${spot === 'why' && i === sel ? 'spot' : ''}`}><b>Why this path:</b> {o.why}{o.offerKeys === plan.recommended?.offerKeys ? ` Ranked first by ${plan.recommended.recommendedBecause}.` : ''}</p>
             </div>
           ))}
@@ -364,7 +369,7 @@ export default function App() {
               <>
                 <h2>Confirm exchange request</h2>
                 <p>MediMesh will create {current.steps.length} linked Jira approval task{current.steps.length > 1 ? 's' : ''} in project MESH. <b>Nothing is moved.</b> A coordinator at each hospital must approve every step.</p>
-                {current.steps.map((s) => <div className="sheet-step" key={s.order}><span className="num">{s.order}</span><span>{iconFor(s.item)} <b>{s.item} x{s.quantity}</b><br /><small>{s.fromName} → {s.toName} · {s.distanceKm ?? '–'} km</small></span></div>)}
+                {current.steps.map((s) => <div className="sheet-step" key={s.order}><span className="num">{s.order}</span><span>{iconFor(s.item)} <b>{s.item} x{s.quantity}</b><br /><small>{s.fromName} → {s.toName} · {s.distanceKm ?? '–'} km</small>{s.approver && <small className="appr">Approver: {s.approver.name}, Team {s.approver.team}. The task will be assigned to them.</small>}</span></div>)}
                 <div className="sheet-actions">
                   <button className="btn ghost" autoFocus onClick={() => setSheet(null)}>{sheet.preview ? 'Close preview' : 'Cancel'}</button>
                   <button className="btn approve" disabled={sheet.preview || busy} onClick={confirmApprove}>{sheet.preview ? 'Confirm (disabled in preview)' : busy ? 'Creating…' : 'Confirm and create approval tasks'}</button>

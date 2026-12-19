@@ -26,12 +26,14 @@ import {
   getTransitions,
   doTransition
 } from './jira.js';
+import { resolveApprovers, annotateOption, approverSummary } from './approvers.js';
 import { normaliseTarget, planTransition, pickTransition, STEP, ageHours, isStuck, DEFAULT_STUCK_DAYS } from './lifecycle.js';
 
 const slug = (v) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const fail = (message) => ({ status: 'ERROR', dataLabel: ERROR_LABEL, message });
 
-export function createActions(requestJira, now = () => new Date()) {
+// requestTwg is optional: without it (or when Teamwork Graph fails) approvers are simply not suggested.
+export function createActions(requestJira, now = () => new Date(), requestTwg = null) {
   const today = () => now().toISOString().slice(0, 10);
 
   const toView = (r) => ({
@@ -73,11 +75,25 @@ export function createActions(requestJira, now = () => new Date()) {
   }
 
   // Loads open offers/needs as records, or an error object.
+  // Also returns, per hospital, the accountIds of reporters/assignees of its issues (used only to find its Team).
   async function loadRecords() {
     const r = await loadResourceIssues(requestJira);
     if (!r.ok) return { error: fail(r.message) };
-    return { records: r.issues.map(issueToRecord).filter(Boolean) };
+    const records = [];
+    const people = {};
+    for (const issue of r.issues) {
+      const rec = issueToRecord(issue);
+      if (!rec) continue;
+      records.push(rec);
+      const ids = [issue.fields?.reporter?.accountId, issue.fields?.assignee?.accountId].filter(Boolean);
+      people[rec.hospital] = [...new Set([...(people[rec.hospital] || []), ...ids])];
+    }
+    return { records, people };
   }
+
+  // Suggested approvers for these hospitals. Never throws; any failure means "no team mapped".
+  const approversFor = (hospitals, people, context) =>
+    resolveApprovers(requestTwg, hospitals, [context?.principal?.accountId, ...hospitals.flatMap((h) => people?.[h] || [])]);
 
   // READ: lists open offers/needs, optionally filtered. Offers show whether they are eligible.
   async function searchResources(payload = {}) {
@@ -102,8 +118,8 @@ export function createActions(requestJira, now = () => new Date()) {
   // READ: direct matches, relay chains, ranked plans with explanations, rejected offers and impact.
   // Inputs are forgiving: needKey may be MESH-1, a hospital name or an item name; item and hospital are
   // matched case-insensitively by words; quantity may be a string or a number.
-  async function findMatchesAction(payload = {}) {
-    const { records, error } = await loadRecords();
+  async function findMatchesAction(payload = {}, context = null) {
+    const { records, error, people } = await loadRecords();
     if (error) return error;
     const sel = resolveNeeds(records, payload);
     if (sel.needs.length === 0) {
@@ -115,13 +131,32 @@ export function createActions(requestJira, now = () => new Date()) {
     }
     const result = analyze(records, { today: today(), needKeys: sel.needs.map((n) => n.key) });
     const nothing = result.directMatches.length === 0 && result.relayChains.length === 0;
+    // Optional Teamwork Graph enrichment: suggested approvers per hospital (never required, never throws).
+    const hospitals = [...new Set([...result.directMatches, ...result.relayChains].flatMap((m) => m.steps.flatMap((s) => [s.from, s.to])))];
+    const approvers = nothing ? { source: null, byHospital: {} } : await approversFor(hospitals, people, context);
+    const withApprover = (m) => (m ? annotateOption(m, approvers.byHospital) : m);
+    const enriched = {
+      ...result,
+      directMatches: result.directMatches.map(withApprover),
+      relayChains: result.relayChains.map(withApprover),
+      plans: result.plans.map((p) => ({ ...p, recommended: withApprover(p.recommended), alternatives: p.alternatives.map(withApprover) })),
+      recommended: withApprover(result.recommended),
+      alternatives: result.alternatives.map(withApprover)
+    };
     return {
       status: 'OK',
       dataLabel: DATA_LABEL,
       checkedOn: today(),
       needsSearched: sel.needs.map((n) => n.key),
       ...(sel.notes.length ? { notes: sel.notes } : {}),
-      ...result,
+      ...enriched,
+      ...(nothing
+        ? {}
+        : {
+            suggestedApprovers: approvers.source
+              ? { source: approvers.source, hospitals: approverSummary(approvers.byHospital), unmapped: hospitals.filter((h) => !approvers.byHospital[h]).map(hospitalName) }
+              : { source: null, hospitals: [], note: 'No team mapped' }
+          }),
       ...(nothing ? { message: 'No eligible direct match or relay chain was found. See rejected for the reason each same-item offer was not used.' } : {})
     };
   }
@@ -139,13 +174,13 @@ export function createActions(requestJira, now = () => new Date()) {
 
   // WRITE: creates one linked Jira task per transfer step, after Rovo's confirmation card.
   // The chain is re-derived from live data, so only a currently eligible match can be requested.
-  async function createExchangeRequest(payload = {}) {
+  async function createExchangeRequest(payload = {}, context = null) {
     const needKey = normaliseKey(payload.needKey);
     const offerKeys = String(payload.offerKeys || '').split(',').map(normaliseKey);
     if (!needKey || offerKeys.length === 0 || offerKeys.some((k) => !k)) {
       return fail('needKey and offerKeys must be MESH issue keys, exactly as returned by find-matches. Nothing was changed.');
     }
-    const { records, error } = await loadRecords();
+    const { records, error, people } = await loadRecords();
     if (error) return error;
     const found = findMatches(records, { today: today(), needKey });
     const match = [...found.directMatches, ...found.relayChains].find((m) => m.offerKeys === offerKeys.join(','));
@@ -164,10 +199,13 @@ export function createActions(requestJira, now = () => new Date()) {
       return { status: 'ALREADY_REQUESTED', dataLabel: DATA_LABEL, taskKeys: existing.issues.map((i) => i.key), message: 'An open exchange request for this exact match already exists. Nothing was created.' };
     }
 
+    // Approvers are looked up again here (live), so the assignment never relies on stale input.
+    const approvers = await approversFor([...new Set(match.steps.flatMap((s) => [s.from, s.to]))], people, context);
     const byKey = new Map(records.map((r) => [r.key, r]));
     const created = [];
     for (const step of match.steps) {
       const offer = byKey.get(step.offerKey);
+      const approver = approvers.byHospital[step.from]?.members[0] || null;
       const lines = [
         'APPROVAL REQUIRED. Nothing has been moved. MediMesh only proposes this transfer.',
         `Step ${step.order} of ${match.steps.length}: ${step.item} x${step.quantity} from ${step.fromName} to ${step.toName}.`,
@@ -175,18 +213,24 @@ export function createActions(requestJira, now = () => new Date()) {
         `Eligibility checked ${today()}: certified, not recalled, expiry ${step.expiry || 'none recorded'}.`,
         'Before anything moves, a named coordinator at BOTH hospitals must approve this task and confirm the item, quantity, certification and handover.',
         ...(match.steps.length > 1 ? ['This step is part of a relay chain: do not start a later step until the earlier one is approved and done.'] : []),
+        ...(approver ? [`Suggested approver: ${approver.name}, Team ${approvers.byHospital[step.from].team} (from Teamwork Graph). A suggestion only; a human decides.`] : []),
         ...(offer?.sample ? [SAMPLE_DESCRIPTION] : [])
       ];
-      const task = await createIssue(requestJira, {
+      const fields = {
         summary: `[MediMesh] Approve transfer ${step.order}/${match.steps.length}: ${step.item} x${step.quantity}, ${step.fromName} to ${step.toName}`,
         description: lines.join('\n'),
         priority: step.needPriority,
         labels: ['mesh-exchange', `mesh-need-${needKey}`, chainLabel, `mesh-step-${step.order}`, ...(offer?.sample ? ['mesh-sample'] : [])]
-      });
+      };
+      // Assign to the suggested approver only when resolved; if Jira refuses the assignee, create it unassigned.
+      let assigned = null;
+      let task = approver ? await createIssue(requestJira, { ...fields, assigneeAccountId: approver.accountId }) : null;
+      if (task?.ok) assigned = approver;
+      else task = await createIssue(requestJira, fields);
       if (!task.ok) {
         return { status: 'PARTIAL', dataLabel: ERROR_LABEL, createdTaskKeys: created.map((c) => c.key), message: `Stopped at step ${step.order}: ${task.message}`, nothingMoved: true };
       }
-      created.push({ key: task.key, step });
+      created.push({ key: task.key, step, assigned, team: assigned ? approvers.byHospital[step.from].team : null });
     }
 
     // Links: consecutive steps, and each step to its offer and need issue. Failures are reported, not hidden.
@@ -203,7 +247,7 @@ export function createActions(requestJira, now = () => new Date()) {
       status: 'CREATED',
       dataLabel: DATA_LABEL,
       hops: match.hops,
-      tasks: created.map((c) => ({ key: c.key, step: c.step.order, transfer: `${c.step.item} x${c.step.quantity}: ${c.step.fromName} to ${c.step.toName}` })),
+      tasks: created.map((c) => ({ key: c.key, step: c.step.order, transfer: `${c.step.item} x${c.step.quantity}: ${c.step.fromName} to ${c.step.toName}`, ...(c.assigned ? { assignedTo: c.assigned.name, team: c.team } : {}) })),
       linkErrors,
       message: 'Approval tasks created. Nothing was moved; humans at the hospitals must approve each step.'
     };

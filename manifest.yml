@@ -37,6 +37,13 @@ modules:
         or uncertified offers are excluded; if you mention an excluded offer,
         say it is excluded and why, and never recommend it.
 
+        Approvers: when find-matches returns suggestedApprovers with a source
+        of "Teamwork Graph (live)", name each suggested approver and team next
+        to the step they belong to. When it says "No team mapped", say nothing
+        about approvers. Before create-exchange-request, say which tasks will
+        be assigned to which suggested approver (only those returned); tasks
+        for unmapped hospitals stay unassigned. Approvers are suggestions only.
+
         Chains: present a relay chain step by step in the given order (the
         steps list is in execution order), so the user sees who sends what to
         whom.
@@ -244,6 +251,10 @@ resources:
     path: static/ui/build
 permissions:
   scopes:
+    # Teamwork Graph, read-only (same pattern as the proven DealHandoff Radar app):
+    # a user's teams and a team's members, used only to SUGGEST approvers.
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
     - read:jira-work
     - write:jira-work
 app:

@@ -147,3 +147,7 @@ h3 { margin:14px 0 8px; font-size:15px; }
 .opt.dim { opacity:.45; filter:grayscale(.6); }
 .app > .overlay, .app > .caption { position:fixed; }
 .stage-3d { -webkit-mask-image:radial-gradient(ellipse 92% 92% at 50% 50%, #000 76%, transparent 100%); mask-image:radial-gradient(ellipse 92% 92% at 50% 50%, #000 76%, transparent 100%); }
+
+.chip-live { background:rgba(80,220,160,.14); color:#a8f0d0; border-color:#3fcf9b; }
+.twg { margin:8px 0; font-size:13px; color:#c2cede; }
+.appr { display:block; color:#a8f0d0; font-size:12px; margin-left:22px; }

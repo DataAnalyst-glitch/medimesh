@@ -16,17 +16,22 @@ const assumeTrustedRoute = forgeApi.assumeTrustedRoute || forgeApi.default?.assu
 
 // Paths are fixed strings or contain only keys validated as MESH-<number>.
 const requestJira = (path, options) => api.asUser().requestJira(assumeTrustedRoute(path), options);
-const actions = createActions(requestJira);
+// Teamwork Graph is optional (read-only, Preview): approvers are suggested only when it answers.
+const requestTwg = (query, variables) => api.asUser().requestTeamworkGraph(query, variables);
+const actions = createActions(requestJira, () => new Date(), requestTwg);
+
+// The resolver knows the signed-in user; actions expect it in the same shape Rovo uses.
+const asContext = (context) => ({ principal: { accountId: context?.accountId } });
 
 const resolver = new Resolver();
 resolver.define('get-network', () => actions.getNetwork());
-resolver.define('find-relay', async ({ payload }) => {
+resolver.define('find-relay', async ({ payload, context }) => {
   const started = Date.now();
-  const result = await actions.findMatches({ needKey: payload?.needKey });
+  const result = await actions.findMatches({ needKey: payload?.needKey }, asContext(context));
   return { ...result, serverMs: Date.now() - started };
 });
 resolver.define('what-if', ({ payload }) => actions.whatIf(payload || {}));
-resolver.define('approve-exchange', ({ payload }) => actions.createExchangeRequest(payload || {}));
+resolver.define('approve-exchange', ({ payload, context }) => actions.createExchangeRequest(payload || {}, asContext(context)));
 resolver.define('exchange-status', ({ payload }) => actions.getExchangeStatus(payload || {}));
 
 export const handler = resolver.getDefinitions();
