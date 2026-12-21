@@ -30,13 +30,13 @@
 
 ## Verified live vs unit-tested
 Verified live, in the deployed Forge runtime as the signed-in user:
-- Dev site (YOUR-DEV-SITE.atlassian.net): the MediMesh Network page loads the network, finds the relay chain (lookup 0.6 to 2.8 s in repeated runs), draws it, the Approve path returns the status timeline (the request already existed, so it reported "already requested" and listed the two tasks).
-- Production site (YOUR-PROD-SITE.atlassian.net, project MESH, sample data loaded): the page loads and Find relay returns the same chain (1.63 s). Read-only; Approve was not clicked there.
+- Dev site (a development site): the MediMesh Network page loads the network, finds the relay chain (lookup 0.6 to 2.8 s in repeated runs), draws it, the Approve path returns the status timeline (the request already existed, so it reported "already requested" and listed the two tasks).
+- Production site (a production site, project MESH, sample data loaded): the page loads and Find relay returns the same chain (1.63 s). Read-only; Approve was not clicked there.
 - Part 1: all five handlers run against the dev site with an API token (not the Forge runtime).
 
 Not verified: the Rovo agent in chat (including confirmation cards) on either site; Approve creating tasks from the UI on production.
 
-Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and determinism, 3-hospital limit, idempotent sample load, validation, error reporting, FHIR mapping. No time or money saved is claimed.
+Unit-tested only (23 tests at Part 1, 82 tests now, in-memory fake Jira): eligibility rules, ranking and determinism, 3-hospital limit, idempotent sample load, validation, error reporting, FHIR mapping. No time or money saved is claimed.
 
 ## Agent-input fix and engine depth (Part 3)
 - Root cause: find-matches compared the item slug exactly (`item-ventilator`), but the Rovo agent sent free text ("portable ventilator", a hospital name, string quantity). The filter matched no need, so the result was empty while the UI (which passes a need key) worked. Fixed by word-based, case-insensitive resolution (`resolveNeeds`); a request that matches no need now lists the open needs instead of returning an empty result.
@@ -57,7 +57,7 @@ Unit-tested only (23 tests, in-memory fake Jira): eligibility rules, ranking and
 - **Lifecycle**: `update-exchange-status` (actionVerb UPDATE, so Rovo shows a confirmation card) moves a task To Do, In Progress, Done in that order only, by status category; refuses any issue without the `mesh-exchange` label. It runs as the user, so Jira's own permissions apply. Stuck view: tasks still To Do for at least `stuckDays` (default 2) days, age from Jira's real `created` time. The 2-day default is a configurable default, not a measured fact. The task fields used by the UI timeline are unchanged (new fields are additive).
 
 ## Phase 2: Teamwork Graph suggested approvers (adds read-only scopes)
-- **Scopes added**: `read:graph:user:atlassian`, `read:graph:team:atlassian`. Copied from DealHandoff Radar's proven pattern (it also declares `read:graph:issue:jira`, which MediMesh does not need because it never reads work items from the graph). Adding scopes makes a major version upgrade that needs admin re-consent on each installed site.
+- **Scopes added**: `read:graph:user:atlassian`, `read:graph:team:atlassian`. Copied from a proven Teamwork Graph pattern in another Forge app (it also declares `read:graph:issue:jira`, which MediMesh does not need because it never reads work items from the graph). Adding scopes makes a major version upgrade that needs admin re-consent on each installed site.
 - **Pattern**: `api.asUser().requestTeamworkGraph` with `atlassianUserInTeams` and `atlassianTeamMembers`; operation names `medimesh_*`; only `name` and `accountId` are requested (never email).
 - **Resolution**: the graph has no team-by-name lookup in the proven pattern, so the app lists the teams of a few people (current user, reporters and assignees of the hospital's MESH issues; max 8) and picks the team whose name contains every distinguishing word of the hospital name ("Sample", "Hospital", "Medical", "Centre" ignored, case-insensitive). The first members (max 3) are suggested.
 - **Use**: suggestions appear in the find-matches result (`suggestedApprovers`, per-step `approver`), on UI result cards, and in the Approve sheet. `create-exchange-request` looks approvers up again and assigns each task to the first member of the SENDING hospital's team, only if resolved; if Jira refuses the assignee the task is created unassigned. The agent must name the assignments before asking for confirmation.

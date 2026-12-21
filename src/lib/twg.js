@@ -1,6 +1,6 @@
 // ============================================================
 // Teamwork Graph (TWG) helpers, read-only.
-// Pattern copied from the proven DealHandoff Radar app: GraphQL over
+// Pattern copied from a proven Teamwork Graph integration in another Forge app: GraphQL over
 // `api.asUser().requestTeamworkGraph(query, variables)`, curated root fields
 // atlassianUserInTeams and atlassianTeamMembers. Calls run as the CURRENT USER,
 // so results respect that user's permissions.

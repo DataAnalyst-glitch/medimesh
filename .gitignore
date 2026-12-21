@@ -8,3 +8,8 @@ static/ui/preview/
 /tools/video/.profile/
 /tools/video/work/
 /tools/video/out/
+
+# Local environment files and build output (never commit)
+.env
+.env.*
+out/

@@ -16,6 +16,8 @@ Demo video: https://youtu.be/0djGn64nX5Q
 
 Choose your Jira site, no configuration needed. Then open the MediMesh 'Get started' panel.
 
+The Rovo agent features need a Jira site with Rovo enabled; everything else works without it (see [Honest limits](#honest-limits)).
+
 ## The problem
 
 An ICU needs a portable ventilator. A hospital nearby has one sitting idle, but nobody knows. Today that gets sorted out with phone calls and group chats, and a recalled or expired device can slip into the conversation. MediMesh keeps offers and needs as Jira issues, finds the safe match, and leaves the decision to people.
@@ -39,7 +41,7 @@ Humans decide: creating exchange tasks only asks people at the hospitals to appr
 
 ## Quick start
 
-1. **Install** MediMesh on your Jira site (link in the [judge guide](docs/JUDGE_GUIDE.md#install)).
+1. **Create or pick a Jira project first** (MediMesh never creates projects), then **install** MediMesh with the [Install (one click)](#install-one-click) link above.
 2. **Load sample network:** Jira > Apps > **MediMesh Network** > **Get started** > **Load sample network**.
 3. **Find relay:** click the need "Portable ventilator x1" and press **Find relay**.
 
