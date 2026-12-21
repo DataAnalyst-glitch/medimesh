@@ -47,6 +47,8 @@ Step by step, with Rovo questions and expected results: [docs/JUDGE_GUIDE.md](do
 
 ## Architecture
 
+![MediMesh architecture](docs/img/architecture.png)
+
 Jira issues are the database (labels carry the data model). The page, panel and Rovo actions share one core that runs as the signed-in user. Diagram, modules, every scope and why: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Design decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Layout:
