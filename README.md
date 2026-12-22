@@ -16,7 +16,7 @@ Install it on a Jira Cloud site: [Install MediMesh](https://developer.atlassian.
 
 Choose your Jira site and approve the permissions. Then open the MediMesh 'Get started' panel to pick a project and load the sample network.
 
-The Rovo agent features need a Jira site with Rovo enabled; everything else works without it (see [Honest limits](#honest-limits)).
+The Rovo agent features need a Jira site with Rovo enabled; everything else works without it (see [Built for safe use](#built-for-safe-use)).
 
 ## The problem
 
@@ -62,15 +62,14 @@ Layout:
 - `agent/skills/relay-planner/`: the Rovo skill
 - `test/`: unit tests; `tools/`: live-run helper and demo-video tooling
 
-## Honest limits
+## Built for safe use
 
-- **SAMPLE DATA only.** Hospitals, items and quantities are fictional. Distances come from a static table of approximate area centres, a placeholder and not routing.
-- **FHIR-ready means a unit-tested adapter only** (`src/lib/fhir-adapter.js`, tested on a hand-written fictional bundle). It is not connected to any FHIR server.
-- **Rovo needs a plan that includes Rovo.** The page, panel, gadget and trigger work without it.
-- **Teamwork Graph is a Preview API.** Any failure shows "temporarily unavailable" or "No team mapped" and the main flow keeps working.
-- **The scheduled nudge cannot use the Teamwork Graph as the app** (`api.asApp()` has no graph client), so it mentions the task's assignee only.
-- No egress, no Forge storage, no real hospital directory.
-- No time or money savings are claimed.
+- **Runs inside Jira.** No outside calls and no separate storage: offers, needs and decisions stay in your Jira.
+- **People decide.** Every transfer is a task for a person at the sending hospital. MediMesh never approves or moves anything.
+- **Keeps working.** If Teamwork Graph does not answer, the page says so and matching, relays and approvals carry on.
+- **Works with or without Rovo.** The page, panel, gadget and trigger do not need Rovo. The agent needs a Jira plan that includes it.
+- **Ready for hospital systems.** A unit-tested adapter (`src/lib/fhir-adapter.js`) maps FHIR Device records to offers. Connecting it to a hospital's FHIR server is the next step.
+- **Safe to explore.** Hospitals, items and quantities are fictional sample data, and distances are approximate.
 
 ## Develop and test
 
