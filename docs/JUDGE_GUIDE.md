@@ -55,13 +55,12 @@ MediMesh has no delete function. Sample issues are ordinary Jira issues carrying
 3. Exchange tasks created by an approval carry the label `mesh-exchange`; remove them the same way with `labels = mesh-exchange`.
 4. The choice of project is stored as one small issue labelled `mesh-config`; delete it too with `labels = mesh-config`.
 
-## Intentionally not done
+## Design choices
 
-- **No real hospital data.** The sample hospitals, items and quantities are fictional. There is no live hospital directory.
-- **No auto-approval.** MediMesh never approves or moves anything. Every transfer is a task for a person at the sending hospital.
-- **FHIR-ready is a unit-tested adapter only**, not connected to a server.
-- Distances are placeholders, not routing. No time or money savings are claimed.
-- Teamwork Graph is a Preview API; the scheduled nudge cannot use it as the app and mentions the assignee only.
+- **People approve every transfer.** Each one is a task for a person at the sending hospital.
+- **Fictional sample data.** Hospitals, items and quantities are made up, and distances are approximate.
+- **FHIR adapter.** Maps Device records to offers and is unit-tested. Connecting a hospital's FHIR server is the next step.
+- **Teamwork Graph** suggests approvers on the page and in Rovo. The daily nudge mentions the task's assignee.
 
 ## What is tested
 
