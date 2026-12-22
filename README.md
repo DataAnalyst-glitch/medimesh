@@ -76,7 +76,7 @@ Layout:
 
 ```
 npm install
-npm test            # node --test test/ (82 tests, all passing)
+npm test            # 82 tests, all passing
 forge lint          # manifest and code checks
 cd static/ui && npm install && npm run build    # Custom UI bundle
 forge deploy -e development
