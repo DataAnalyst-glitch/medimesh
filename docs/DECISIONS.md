@@ -13,7 +13,7 @@
 - Eligibility lives in code, not the prompt: recalled, expired (expiry before today) or uncertified offers are never matched; they are listed in `excluded` (one reason; precedence recalled > expired > uncertified). An offer with no expiry label does not expire.
 - Offer quantity must be >= need quantity. No partial fulfilment.
 - A relay chain is found by BFS, max 3 hospitals (2 transfers), each hospital once. Every step of a chain is also a direct match; the chain adds the dependency (B gives X because B receives Y).
-- Ranking: fewer hops, earliest expiry first, total distance, then issue keys (deterministic). Distances come from a static table of approximate area centres: a placeholder, not routing.
+- Ranking: fewer hops, earliest expiry first, total distance, then issue keys (deterministic). Distances come from a static table of approximate area centres, so they are approximate and not road routing.
 - `create-exchange-request` re-derives matches from live Jira and accepts only an `offerKeys` string that find-matches currently returns, so an LLM cannot request an invented or ineligible chain. It is skipped if an identical open request exists.
 - Tasks are linked with the standard "Relates" link (step to step, step to its offer and need).
 - Rovo's confirmation card comes from `actionVerb: CREATE`. `load-sample-network` is attached to the agent as a second write, only on request.
@@ -22,7 +22,7 @@
 
 ## Part 2 choices
 - UI resolver (`src/ui.js`) reuses `createActions`, so the page and the Rovo agent run identical code as the signed-in user. Same scopes; nothing new declared.
-- Graph nodes come from the lat/lng placeholder table, then are nudged apart so labels never overlap; edge labels slide along the edge to a clear spot. Madhapur's placeholder coordinates were moved so the demo edges do not cross its card (they are placeholders, not locations).
+- Graph nodes come from the approximate lat/lng table, then are nudged apart so labels never overlap; edge labels slide along the edge to a clear spot. Madhapur's display coordinates were moved so the demo edges do not cross its card (they are display positions, not exact locations).
 - The UI default-selects the relay chain when one exists; direct matches are listed below it and can be chosen. Approve is disabled until the chain has finished drawing.
 - The lookup time is the browser round trip (resolver plus Jira calls), measured with performance.now().
 - FHIR adapter (`src/lib/fhir-adapter.js`): Device + Organization name to offer shape; patient references ignored; certified/recalled only from explicit notes, never assumed; entered-in-error devices skipped. Tested on a hand-written fictional bundle. Not connected to any FHIR server.
